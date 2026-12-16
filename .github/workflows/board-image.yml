@@ -28,11 +28,17 @@ jobs:
           fi
       - name: Python
         run: sudo apt-get install -y python3
-      - name: Build the Play image (Moth + USB controller mode)
+            - name: Build the Play image (Moth + USB controller mode)
         run: |
+          set +e
           arm-none-eabi-gcc --version | head -1
-          make -C apps/composer PLAY=1 IMAGE_NAME=moth_ctl image
-          ls -l build/*.ppf
+          make -C apps/composer PLAY=1 IMAGE_NAME=moth_ctl image > /tmp/build.log 2>&1
+          rc=$?
+          if [ $rc -ne 0 ]; then
+            grep -m10 -E "error|Error|overflow|undefined|No such|not found" /tmp/build.log | while IFS= read -r l; do echo "::error::${l:0:300}"; done
+          fi
+          ls -l build/*.ppf 2>&1 || true
+          exit $rc
       - name: Size of the image
         run: |
           arm-none-eabi-size build/composer.elf || true
