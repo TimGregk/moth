@@ -37,11 +37,14 @@ jobs:
           if [ $rc -ne 0 ]; then
             grep -m10 -E "error|Error|overflow|undefined|No such|not found" /tmp/build.log | while IFS= read -r l; do echo "::error::${l:0:300}"; done
           fi
-          ls -l build/*.ppf 2>&1 || true
+          tail -15 /tmp/build.log
+          find . -name '*.ppf' -exec ls -l {} \;
           exit $rc
       - uses: actions/upload-artifact@v4
         if: always()
         with:
           name: moth_ctl
-          path: build/*.ppf
-          if-no-files-found: ignore
+          path: |
+            apps/composer/build/*.ppf
+            build/*.ppf
+          if-no-files-found: error
