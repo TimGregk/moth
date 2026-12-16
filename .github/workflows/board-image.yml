@@ -15,7 +15,7 @@ jobs:
       - uses: actions/checkout@v4
         with:
           submodules: recursive
-      - name: Arm GNU toolchain 14.2.rel1 (the version Moth's size gates were measured with)
+      - name: Arm GNU toolchain 14.2.rel1
         run: |
           set -e
           URL=https://developer.arm.com/-/media/Files/downloads/gnu/14.2.rel1/binrel/arm-gnu-toolchain-14.2.rel1-x86_64-arm-none-eabi.tar.xz
@@ -28,7 +28,7 @@ jobs:
           fi
       - name: Python
         run: sudo apt-get install -y python3
-            - name: Build the Play image (Moth + USB controller mode)
+      - name: Build the Play image (Moth + USB controller mode)
         run: |
           set +e
           arm-none-eabi-gcc --version | head -1
@@ -39,11 +39,9 @@ jobs:
           fi
           ls -l build/*.ppf 2>&1 || true
           exit $rc
-      - name: Size of the image
-        run: |
-          arm-none-eabi-size build/composer.elf || true
-          ls -l build/composer.bin || true
       - uses: actions/upload-artifact@v4
+        if: always()
         with:
           name: moth_ctl
           path: build/*.ppf
+          if-no-files-found: ignore
