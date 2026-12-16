@@ -249,7 +249,7 @@ static int dl_has_text_below(const ui_dl_t *dl, const char *s, int y)
  * board is only as long as the page's row table. */
 static void test_rows_and_units(proj_project_t *p, play_t *pl)
 {
-    static const int rows[PG_COUNT] = { 2, 5, 5, 3, 5 };
+    static const int rows[PG_COUNT] = { 4, 5, 5, 3, 5 };
     static const char *const must[PG_COUNT] = {
         "OFF", "120.0 bpm", "60%", "100%", "PUSH ENC"
     };

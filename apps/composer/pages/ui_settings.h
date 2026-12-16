@@ -52,6 +52,8 @@ enum {
     UI_SET_LOOP_MAX,
     UI_SET_FACTORY_RESET,
     UI_SET_FW_UPDATE,
+    UI_SET_CTL_MODE,              /* MIDI page: enter USB controller mode */
+    UI_SET_CTL_BOOT,              /* MIDI page: start in controller mode */
 
     UI_SET_TRACK_OUT,             /* selected track (c->track) */
     UI_SET_TRACK_IN,

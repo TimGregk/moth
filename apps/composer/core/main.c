@@ -11,6 +11,7 @@
  * The only libplay calls in this repository live in this app.
  */
 #include "composer_internal.h"
+#include "ctl_mode.h"
 #include "usb_syslog.h"
 #include "mod_view.h"
 #include "boot_order.h"
@@ -1515,6 +1516,7 @@ int main(void)
     soak_init();
 #endif
     usb_syslog_emit("boot ok");
+    ctl_mode_boot_check();          /* CTLBOOT.FLG on the SD: start as USB controller */
 
     {
         static main_sched_t s_sched;
@@ -1562,6 +1564,18 @@ int main(void)
             sched_st.input_busy = (uint32_t)(now_ms - s_last_input_ms) < 20u;
 
             due = main_sched_poll(&s_sched, now_ms, &sched_st);
+
+            if (ctl_mode_active()) {
+                /* USB controller mode: the instrument is parked, the Play
+                 * only relays pads / knobs and shows what the host sends. */
+                ctl_mode_service(now_ms);
+                if (!ctl_mode_active()) {
+                    /* just left: let Moth redraw and relight everything */
+                    s_last_input_ms = hal_millis();
+                    main_sched_force(&s_sched, MAIN_DUE_LED | MAIN_DUE_UI_BUILD, now_ms);
+                }
+                continue;
+            }
 
             if (due & MAIN_DUE_INPUT) {
                 hal_debug_sub = 1;          /* which call is blocking? */

@@ -5,6 +5,8 @@
  */
 #include "composer_internal.h"
 #include "usb_syslog.h"
+#include "ctl_mode.h"
+#include "ctl_core.h"
 #include "step_lane.h"
 #include "ui_mod.h"
 #include "fw_update.h"
@@ -2231,8 +2233,13 @@ void midi_poll_all(void)
             int on, vel;
 
             if (m.type == MIDI_MSG_SYSEX) {
-                if (p == MIDI_PORT_USB)
-                    usb_syslog_handle_sysex(m.sysex, m.sysex_len);
+                if (p == MIDI_PORT_USB) {
+                    if (m.sysex_len >= 4u && m.sysex[1] == CTL_SYSEX_ID &&
+                        m.sysex[2] == CTL_SX_ENTER)
+                        ctl_mode_enter();      /* host asks for controller mode */
+                    else
+                        usb_syslog_handle_sysex(m.sysex, m.sysex_len);
+                }
                 continue;
             }
             if (midi_io_feed_in(p == MIDI_PORT_USB ? MIDI_IO_PORT_USB

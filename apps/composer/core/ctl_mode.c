@@ -1,0 +1,232 @@
+/* SPDX-License-Identifier: MIT */
+#include "composer_internal.h"
+#include "ctl_mode.h"
+#include "ctl_core.h"
+#include "ui/gfx.h"
+#include "ui/backend_hal.h"
+#include <string.h>
+
+#define CTL_FLAG_PATH "CTLBOOT.FLG"
+#define CTL_EXIT_HOLD_MS 3000u
+#define CTL_ENC_BTN_CH 6                 /* mux channel of the encoder push */
+
+static int s_active;
+static ctl_state_t s_ctl;
+static uint32_t s_enc_down_ms;           /* 0 = not held */
+static uint32_t s_last_draw_ms;
+static int s_last_cfg = -1;
+static int s_flag_cache = -1;
+
+int ctl_mode_active(void) { return s_active; }
+
+/* ------------------------------------------------------------------ LEDs -- */
+static void push_leds(void)
+{
+    hal_leds_brightness(ctl_effective_brightness(&s_ctl));
+    hal_leds_clear();
+    for (int r = 0; r < CTL_ROWS; r++)
+        for (int c = 0; c < CTL_COLS; c++)
+            hal_leds_set_pad(r, c, s_ctl.rgb[r][c][0], s_ctl.rgb[r][c][1],
+                             s_ctl.rgb[r][c][2]);
+    hal_leds_show();
+}
+
+static void send_usb(const midi_msg_t *m) { (void)midi_send(MIDI_PORT_USB, m); }
+
+/* ---------------------------------------------------------------- screen -- */
+/* Moth's own display list (fonts are already loaded by Moth), monochrome
+ * "Big Type" look: ink on paper, highlighted cell = inverted. */
+#define TITLE_H 24
+#define CELL_W  64
+#define CELL_H  72
+#define BAR_W   56
+#define BAR_H   6
+
+static void draw_params(ui_dl_t *dl, const ui_theme_t *t, const scr_state_t *sc)
+{
+    for (int k = 0; k < SCR_SLOTS; k++) {
+        int x = (k % 5) * CELL_W, y = TITLE_H + (k / 5) * CELL_H;
+        int hi = (sc->flags[k] & SCR_FLAG_HILITE) != 0;
+        int bip = (sc->flags[k] & SCR_FLAG_BIPOLAR) != 0;
+        int bx = x + 4, by = y + CELL_H - BAR_H - 8;
+        uint32_t fg = hi ? t->onInk : t->ink;
+        uint32_t fgd = hi ? t->onInk : t->grey;
+        ui_role_t rfg = hi ? UI_ROLE_ON_INK : UI_ROLE_INK;
+        ui_role_t rgr = hi ? UI_ROLE_ON_INK : UI_ROLE_GREY;
+
+        if (hi) gfx_rect(dl, x + 1, y + 1, x + CELL_W - 1, y + CELL_H - 1,
+                         t->ink, UI_ROLE_INK);
+        else gfx_rect(dl, x, y, x + CELL_W, y, t->faint, UI_ROLE_FAINT);
+        gfx_text(dl, x + 4, y + 5, UI_FONT_BT_9, fgd, sc->label[k], rgr);
+        gfx_text(dl, x + 4, y + 22, UI_FONT_BT_11, fg, sc->value[k], rfg);
+        gfx_rect(dl, bx, by, bx + BAR_W, by + BAR_H, hi ? t->onInk : t->faint,
+                 hi ? UI_ROLE_ON_INK : UI_ROLE_FAINT);
+        gfx_rect(dl, bx + 1, by + 1, bx + BAR_W - 1, by + BAR_H - 1,
+                 hi ? t->ink : t->paper, hi ? UI_ROLE_INK : UI_ROLE_PAPER);
+        if (bip) {
+            int mid = bx + BAR_W / 2;
+            int px = scr_bar_px(sc->level[k], 1, BAR_W - 2);
+            if (px > 0) gfx_rect(dl, mid, by + 1, mid + px, by + BAR_H - 1, fg, rfg);
+            else if (px < 0) gfx_rect(dl, mid + px, by + 1, mid, by + BAR_H - 1, fg, rfg);
+        } else {
+            int px = scr_bar_px(sc->level[k], 0, BAR_W - 2);
+            if (px > 0) gfx_rect(dl, bx + 1, by + 1, bx + 1 + px, by + BAR_H - 1,
+                                 fg, rfg);
+        }
+    }
+}
+
+static void draw_browser(ui_dl_t *dl, const ui_theme_t *t, const scr_state_t *sc)
+{
+    for (int i = 0; i < SCR_LINES; i++) {
+        int y = TITLE_H + i * 20;
+        if (sc->line_selected[i]) {
+            gfx_rect(dl, 0, y, UI_SCREEN_W, y + 19, t->ink, UI_ROLE_INK);
+            gfx_text(dl, 8, y + 3, UI_FONT_BT_13, t->onInk, sc->line[i],
+                     UI_ROLE_ON_INK);
+        } else {
+            gfx_text(dl, 8, y + 3, UI_FONT_BT_13, t->ink, sc->line[i], UI_ROLE_INK);
+        }
+    }
+}
+
+static void draw_screen(int usb_ok)
+{
+    const ui_theme_t *t = ui_theme_bigtype();
+    ui_dl_t *dl = &g_ui_dl;
+    const scr_state_t *sc = &s_ctl.scr;
+
+    ui_dl_init(dl);
+    ui_frame_begin(dl, t);
+    gfx_rect(dl, 0, TITLE_H - 1, UI_SCREEN_W, TITLE_H - 1, t->ink, UI_ROLE_INK);
+    gfx_text(dl, 6, 4, UI_FONT_BT_13, t->ink,
+             sc->title[0] ? sc->title : "USB CONTROLLER", UI_ROLE_INK);
+    if (usb_ok) gfx_rect(dl, 304, 8, 312, 16, t->ink, UI_ROLE_INK);
+    else gfx_rect(dl, 304, 8, 312, 16, t->grey, UI_ROLE_GREY);
+    if (sc->mode == SCR_MODE_BROWSER) draw_browser(dl, t, sc);
+    else draw_params(dl, t, sc);
+    ui_backend_hal_render(dl);
+}
+
+/* ------------------------------------------------------------ enter/leave -- */
+void ctl_mode_enter(void)
+{
+    if (s_active) return;
+    /* Silence the instrument: the audio engine keeps running in the
+     * background but plays nothing. */
+    if (g_playing) {
+        (void)seq_cmd_push(CMD_SEQ_STOP, 0, 0, 0, 0.0f);
+        g_playing = 0;
+    }
+    engine_all_notes_off(&g_engine);
+    ctl_init(&s_ctl);
+    s_ctl.dirty = true;
+    s_ctl.scr.dirty = true;
+    s_enc_down_ms = 0u;
+    s_last_cfg = -1;
+    s_last_draw_ms = 0u;
+    s_active = 1;
+}
+
+void ctl_mode_leave(void)
+{
+    if (!s_active) return;
+    s_active = 0;
+    hal_leds_clear();
+    hal_leds_show();
+    u4_settings_apply_prefs(NULL, ui_settings_screen_brt(), ui_settings_led_brt());
+    g_ui_sent_sig = 0u;          /* force a full Moth redraw */
+    led_frame_invalidate();
+}
+
+/* -------------------------------------------------------------- the loop -- */
+void ctl_mode_service(uint32_t now_ms)
+{
+    midi_msg_t m;
+    hal_event ev;
+
+    if (!s_active) return;
+    /* Let a Moth screen transfer that is still in flight finish first. */
+    if (ui_send_active()) {
+        (void)ui_send_step(64);
+        return;
+    }
+
+    hal_usb_poll();
+    (void)hal_keypad_poll();         /* the pad scanner is drained on demand */
+
+    while (hal_input_poll(&ev)) {
+        if (ev.type == HAL_EV_PAD) {
+            if (ctl_make_pad_msg(ev.id / HAL_LED_PAD_COLS,
+                                 ev.id % HAL_LED_PAD_COLS, ev.value != 0, &m))
+                send_usb(&m);
+        } else if (ev.type == HAL_EV_BUTTON && ev.id >= 8) {
+            int ch = ev.id - 8;
+            if (ch == CTL_ENC_BTN_CH)
+                s_enc_down_ms = ev.value ? (now_ms | 1u) : 0u;
+            if (ctl_make_button_msg(ch, ev.value != 0, &m)) send_usb(&m);
+        }
+    }
+    for (int k = 0; k < CTL_KNOBS; k++) {
+        int slot = hal_knobs15_slot(k);
+        if (slot < 0) continue;
+        if (ctl_make_knob_msg(k, hal_knobs15_take_delta(slot), &m)) send_usb(&m);
+    }
+    if (ctl_make_encoder_msg(hal_encoder_poll(), &m)) send_usb(&m);
+
+    /* Host -> Play.  SysEx 7D 20 = leave the mode (handled here, not by ctl). */
+    while (midi_poll(MIDI_PORT_USB, &m)) {
+        if (m.type == MIDI_MSG_SYSEX && m.sysex_len >= 4u &&
+            m.sysex[1] == CTL_SYSEX_ID && m.sysex[2] == CTL_SX_EXIT) {
+            ctl_mode_leave();
+            return;
+        }
+        (void)ctl_handle_in(&s_ctl, &m);
+    }
+
+    if (s_enc_down_ms && (uint32_t)(now_ms - (s_enc_down_ms & ~1u)) >= CTL_EXIT_HOLD_MS) {
+        s_enc_down_ms = 0u;
+        ctl_mode_leave();
+        return;
+    }
+
+    if (s_ctl.dirty && !hal_ws2812_busy()) {
+        push_leds();
+        s_ctl.dirty = false;
+    }
+    {
+        int cfg = hal_usb_configured() ? 1 : 0;
+        if (cfg != s_last_cfg) { s_ctl.scr.dirty = true; s_last_cfg = cfg; }
+        if (s_ctl.scr.dirty && (uint32_t)(now_ms - s_last_draw_ms) >= 50u) {
+            draw_screen(cfg);
+            s_ctl.scr.dirty = false;
+            s_last_draw_ms = now_ms;
+        }
+    }
+}
+
+/* ------------------------------------------------------- boot flag (SD) -- */
+int ctl_mode_boot_get(void)
+{
+    if (s_flag_cache < 0)
+        s_flag_cache = (hal_sd_ready() && fat32_exists(&g_fs, CTL_FLAG_PATH)) ? 1 : 0;
+    return s_flag_cache;
+}
+
+void ctl_mode_boot_toggle(void)
+{
+    if (!hal_sd_ready()) return;
+    if (ctl_mode_boot_get()) {
+        if (fat32_unlink(&g_fs, CTL_FLAG_PATH) == 0) s_flag_cache = 0;
+    } else {
+        static const char one[] = "1";
+        if (fat32_write_file_atomic(&g_fs, CTL_FLAG_PATH, one, 1u) == 0)
+            s_flag_cache = 1;
+    }
+    (void)fat32_sync(&g_fs);
+}
+
+void ctl_mode_boot_check(void)
+{
+    if (ctl_mode_boot_get()) ctl_mode_enter();
+}

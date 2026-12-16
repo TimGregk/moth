@@ -14,6 +14,7 @@
 #include "seq/harmony/scales.h"
 
 #include <string.h>
+#include "ctl_mode.h"
 
 typedef enum {
     SET_BOOL = 1,
@@ -49,7 +50,9 @@ enum {
 
 static const set_row_t s_midi_rows[] = {
     { "OUT", "OUT", UI_SET_TRACK_OUT, SET_RANGE },
-    { "IN",  "IN",  UI_SET_TRACK_IN,  SET_RANGE }
+    { "IN",  "IN",  UI_SET_TRACK_IN,  SET_RANGE },
+    { "CTRL USB", "USB CONTROLLER", UI_SET_CTL_MODE, SET_ACTION },
+    { "CTL BOOT", "CTRL AT START",  UI_SET_CTL_BOOT, SET_ACTION }
 };
 
 static const set_row_t s_sync_rows[] = {
@@ -93,7 +96,7 @@ static const set_row_t s_system_info[] = {
 };
 
 static const set_page_t s_pages[SET_PAGE_COUNT] = {
-    { "MIDI",   "T01",             s_midi_rows,    2u },
+    { "MIDI",   "T01",             s_midi_rows,    4u },
     { "SYNC",   "CLOCK SOURCE",    s_sync_rows,    5u },
     { "RECORD", "CLICK \xc2\xb7 QUANT", s_rec_rows, 5u },
     { "DISPLAY", "SCREEN \xc2\xb7 LEDS", s_display_rows, 3u },
@@ -106,6 +109,12 @@ enum {
     FW_UI_CONFIRM,
     FW_UI_MSG
 };
+
+/* USB controller mode (core/ctl_mode.c).  Weak no-ops keep the host tests
+ * that link this page without the firmware core building. */
+__attribute__((weak)) void ctl_mode_enter(void) {}
+__attribute__((weak)) int ctl_mode_boot_get(void) { return 0; }
+__attribute__((weak)) void ctl_mode_boot_toggle(void) {}
 
 #define FW_UI_MAX_FILES 32
 
@@ -392,6 +401,10 @@ static __attribute__((noinline)) void row_value(const ui_ctx_t *c,
                         ? "CONFIRM?" : "PUSH ENC");
     } else if (id == UI_SET_FW_UPDATE) {
         ui_snprintf(out, cap, "SD .PPF");
+    } else if (id == UI_SET_CTL_MODE) {
+        ui_snprintf(out, cap, "PUSH ENC");
+    } else if (id == UI_SET_CTL_BOOT) {
+        ui_snprintf(out, cap, "%s", ctl_mode_boot_get() ? "ON" : "OFF");
     }
 }
 
@@ -733,6 +746,16 @@ static void page_button(ui_ctx_t *c, int page, int btn, bool down)
         if (row->id == UI_SET_FW_UPDATE) {
             s.reset_confirm = 0u;
             fw_open_picker();
+            break;
+        }
+        if (row->id == UI_SET_CTL_MODE) {
+            s.reset_confirm = 0u;
+            ctl_mode_enter();
+            break;
+        }
+        if (row->id == UI_SET_CTL_BOOT) {
+            s.reset_confirm = 0u;
+            ctl_mode_boot_toggle();
             break;
         }
         s.reset_confirm = 0u;
