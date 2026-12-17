@@ -20,7 +20,20 @@
  *                                   slot 0..14, level 0..127; flags bit0 =
  *                                   bipolar bar (from the centre), bit1 =
  *                                   highlighted; label <= 8, value <= 8 chars
- *   14                              clear title, lines and slots
+ *   14                              clear title, lines, slots and cells
+ *
+ * Third view (v2), CELLS: a bandeau, a grid of coloured cells and a footer.
+ *   10 mode with 2                  CELLS
+ *   15 crumb 00 main 00 right       bandeau: small breadcrumb (<= 24), big
+ *                                   text (<= 12), right text (<= 12)
+ *   16 left 00 mid 00 right         footer texts (<= 12 each); empty = none
+ *   17 rows cols                    grid size, rows 1..8, cols 1..16 (cells
+ *                                   are spread over the area under the bandeau)
+ *   18 row col colour flags label 00 sub
+ *                                   one cell; colour 0..15 = theme track
+ *                                   colour (0 = no colour); flags bit0 filled,
+ *                                   bit1 selected (white frame), bit2 "now"
+ *                                   (red frame); label <= 6, sub <= 4 chars
  */
 #pragma once
 #include <stdbool.h>
@@ -32,7 +45,13 @@
 #define SCR_LABEL 8
 #define SCR_VALUE 8
 
-enum { SCR_MODE_PARAMS = 0, SCR_MODE_BROWSER = 1 };
+enum { SCR_MODE_PARAMS = 0, SCR_MODE_BROWSER = 1, SCR_MODE_CELLS = 2 };
+#define SCR_BAND_TEXT 12
+#define SCR_CELL_ROWS 8
+#define SCR_CELL_COLS 16
+#define SCR_CELL_LABEL 6
+#define SCR_CELL_SUB 4
+enum { SCR_CELL_FILL = 1, SCR_CELL_SEL = 2, SCR_CELL_NOW = 4 };
 enum { SCR_FLAG_SELECTED = 1, SCR_FLAG_BIPOLAR = 1, SCR_FLAG_HILITE = 2 };
 enum {
     SCR_SX_MODE = 0x10,
@@ -40,6 +59,10 @@ enum {
     SCR_SX_LINE = 0x12,
     SCR_SX_SLOT = 0x13,
     SCR_SX_CLEAR = 0x14,
+    SCR_SX_BAND = 0x15,
+    SCR_SX_FOOT = 0x16,
+    SCR_SX_GRID = 0x17,
+    SCR_SX_CELL = 0x18,
 };
 
 typedef struct {
@@ -51,6 +74,13 @@ typedef struct {
     char value[SCR_SLOTS][SCR_VALUE + 1];
     uint8_t level[SCR_SLOTS];            /* 0..127                         */
     uint8_t flags[SCR_SLOTS];
+    char crumb[SCR_TEXT + 1], bmain[SCR_BAND_TEXT + 1], bright[SCR_BAND_TEXT + 1];
+    char foot[3][SCR_BAND_TEXT + 1];
+    uint8_t grid_rows, grid_cols;
+    uint8_t cell_col[SCR_CELL_ROWS][SCR_CELL_COLS];
+    uint8_t cell_flag[SCR_CELL_ROWS][SCR_CELL_COLS];
+    char cell_label[SCR_CELL_ROWS][SCR_CELL_COLS][SCR_CELL_LABEL + 1];
+    char cell_sub[SCR_CELL_ROWS][SCR_CELL_COLS][SCR_CELL_SUB + 1];
     bool dirty;                          /* needs a redraw                 */
     uint32_t rx_msgs, rx_bad, truncated;
 } scr_state_t;

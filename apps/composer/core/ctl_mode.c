@@ -90,6 +90,67 @@ static void draw_browser(ui_dl_t *dl, const ui_theme_t *t, const scr_state_t *sc
     }
 }
 
+/* CELLS view: bandeau (breadcrumb / big text / right text), a grid of cells
+ * coloured with the theme's track colours, and a footer with three texts. */
+#define BAND_H   34
+#define FOOT_Y   224
+
+static void frame_rect(ui_dl_t *dl, int x0, int y0, int x1, int y1, int w,
+                       uint32_t rgb, ui_role_t role)
+{
+    gfx_rect(dl, x0, y0, x1, y0 + w - 1, rgb, role);
+    gfx_rect(dl, x0, y1 - w + 1, x1, y1, rgb, role);
+    gfx_rect(dl, x0, y0, x0 + w - 1, y1, rgb, role);
+    gfx_rect(dl, x1 - w + 1, y0, x1, y1, rgb, role);
+}
+
+static void draw_cells(ui_dl_t *dl, const ui_theme_t *t, const scr_state_t *sc, int usb_ok)
+{
+    int rows = sc->grid_rows ? sc->grid_rows : 1, cols = sc->grid_cols ? sc->grid_cols : 1;
+    int cw = UI_SCREEN_W / cols, chh = (FOOT_Y - BAND_H - 2) / rows;
+
+    gfx_rect(dl, 0, BAND_H - 1, UI_SCREEN_W, BAND_H - 1, t->ink, UI_ROLE_INK);
+    gfx_text(dl, 6, 2, UI_FONT_BT_9, t->grey, sc->crumb, UI_ROLE_GREY);
+    gfx_text(dl, 6, 13, UI_FONT_BT_13, t->ink, sc->bmain, UI_ROLE_INK);
+    gfx_text_box(dl, 150, 13, 150, 16, UI_ALIGN_RIGHT, UI_FONT_BT_11, t->grey,
+                 sc->bright, UI_ROLE_GREY);
+    if (usb_ok) gfx_rect(dl, 308, 3, 314, 9, t->ink, UI_ROLE_INK);
+    else gfx_rect(dl, 308, 3, 314, 9, t->grey, UI_ROLE_GREY);
+
+    for (int r = 0; r < rows && r < SCR_CELL_ROWS; r++)
+        for (int k = 0; k < cols && k < SCR_CELL_COLS; k++) {
+            int x0 = k * cw + 1, y0 = BAND_H + 1 + r * chh + 1;
+            int x1 = (k + 1) * cw - 1, y1 = BAND_H + 1 + (r + 1) * chh - 1;
+            int col = sc->cell_col[r][k], fl = sc->cell_flag[r][k];
+            int fill = (fl & SCR_CELL_FILL) != 0;
+            uint32_t rgb = col ? t->track_colors[col] : t->faint;
+            ui_role_t role = col ? UI_ROLE_TRACK : UI_ROLE_FAINT;
+            if (!col && !sc->cell_label[r][k][0] && !fl) {
+                gfx_rect(dl, x0 + cw / 2 - 2, y0 + chh / 2 - 1, x0 + cw / 2, y0 + chh / 2 + 1,
+                         t->faint, UI_ROLE_FAINT);
+                continue;
+            }
+            if (fill) gfx_rect(dl, x0, y0, x1, y1, rgb, role);
+            else frame_rect(dl, x0, y0, x1, y1, 1, rgb, role);
+            if (cw >= 30) {
+                uint32_t fg = fill ? t->onInk : t->ink;
+                ui_role_t rfg = fill ? UI_ROLE_ON_INK : UI_ROLE_INK;
+                gfx_text(dl, x0 + 3, y0 + 3, UI_FONT_BT_9, fg, sc->cell_label[r][k], rfg);
+                if (sc->cell_sub[r][k][0] && chh >= 24)
+                    gfx_text(dl, x0 + 3, y1 - 12, UI_FONT_BT_9,
+                             fill ? t->onInk : t->grey, sc->cell_sub[r][k],
+                             fill ? UI_ROLE_ON_INK : UI_ROLE_GREY);
+            }
+            if (fl & SCR_CELL_SEL) frame_rect(dl, x0 - 1, y0 - 1, x1 + 1, y1 + 1, 2, t->ink, UI_ROLE_INK);
+            if (fl & SCR_CELL_NOW) frame_rect(dl, x0, y0, x1, y1, 2, t->red, UI_ROLE_NOW);
+        }
+    gfx_text(dl, 6, FOOT_Y + 3, UI_FONT_BT_9, t->grey, sc->foot[0], UI_ROLE_GREY);
+    gfx_text_box(dl, 100, FOOT_Y + 3, 120, 12, UI_ALIGN_CENTER, UI_FONT_BT_9, t->grey,
+                 sc->foot[1], UI_ROLE_GREY);
+    gfx_text_box(dl, 214, FOOT_Y + 3, 100, 12, UI_ALIGN_RIGHT, UI_FONT_BT_9, t->grey,
+                 sc->foot[2], UI_ROLE_GREY);
+}
+
 static void draw_screen(int usb_ok)
 {
     const ui_theme_t *t = ui_theme_bigtype();
@@ -98,6 +159,11 @@ static void draw_screen(int usb_ok)
 
     ui_dl_init(dl);
     ui_frame_begin(dl, t);
+    if (sc->mode == SCR_MODE_CELLS) {
+        draw_cells(dl, t, sc, usb_ok);
+        ui_backend_hal_render(dl);
+        return;
+    }
     gfx_rect(dl, 0, TITLE_H - 1, UI_SCREEN_W, TITLE_H - 1, t->ink, UI_ROLE_INK);
     gfx_text(dl, 6, 4, UI_FONT_BT_13, t->ink,
              sc->title[0] ? sc->title : "USB CONTROLLER", UI_ROLE_INK);

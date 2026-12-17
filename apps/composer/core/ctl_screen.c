@@ -25,6 +25,26 @@ static bool copy_text(scr_state_t *s, char *dst, unsigned cap,
     return true;
 }
 
+/* Split [p, end) at 0x00 bytes into at most n text fields.  Missing fields
+ * are empty.  Returns false on a non-printable byte or a field too long
+ * (truncated and counted, like copy_text). */
+static bool split_text(scr_state_t *s, char out[][SCR_TEXT + 1], const unsigned *cap,
+                       unsigned n, const uint8_t *p, const uint8_t *end)
+{
+    for (unsigned k = 0; k < n; k++) {
+        const uint8_t *q = p;
+        while (q < end && *q != 0u) q++;
+        if (!copy_text(s, out[k], cap[k], p, q)) return false;
+        p = (q < end) ? q + 1 : end;
+    }
+    return true;
+}
+
+static void set_if(scr_state_t *s, char *dst, const char *src)
+{
+    if (strcmp(dst, src) != 0) { memcpy(dst, src, strlen(src) + 1u); s->dirty = true; }
+}
+
 bool scr_handle_sysex(scr_state_t *s, const uint8_t *d, unsigned n)
 {
     /* d[0]=F0 d[1]=7D d[2]=cmd ... d[n-1]=F7 */
@@ -34,7 +54,7 @@ bool scr_handle_sysex(scr_state_t *s, const uint8_t *d, unsigned n)
 
     switch (d[2]) {
     case SCR_SX_MODE:
-        if (len != 1u || body[0] > 1u) break;
+        if (len != 1u || body[0] > 2u) break;
         if (s->mode != body[0]) { s->mode = body[0]; s->dirty = true; }
         s->rx_msgs++;
         return true;
@@ -88,6 +108,53 @@ bool scr_handle_sysex(scr_state_t *s, const uint8_t *d, unsigned n)
             memcpy(s->value[i], val, strlen(val) + 1u);
             s->level[i] = body[1];
             s->flags[i] = (uint8_t)(body[2] & 3u);
+            s->dirty = true;
+        }
+        s->rx_msgs++;
+        return true;
+    }
+
+    case SCR_SX_BAND: {
+        char f[3][SCR_TEXT + 1];
+        static const unsigned cap[3] = { SCR_TEXT, SCR_BAND_TEXT, SCR_BAND_TEXT };
+        if (!split_text(s, f, cap, 3, body, end)) break;
+        set_if(s, s->crumb, f[0]); set_if(s, s->bmain, f[1]); set_if(s, s->bright, f[2]);
+        s->rx_msgs++;
+        return true;
+    }
+
+    case SCR_SX_FOOT: {
+        char f[3][SCR_TEXT + 1];
+        static const unsigned cap[3] = { SCR_BAND_TEXT, SCR_BAND_TEXT, SCR_BAND_TEXT };
+        if (!split_text(s, f, cap, 3, body, end)) break;
+        for (unsigned k = 0; k < 3; k++) set_if(s, s->foot[k], f[k]);
+        s->rx_msgs++;
+        return true;
+    }
+
+    case SCR_SX_GRID:
+        if (len != 2u || body[0] < 1u || body[0] > SCR_CELL_ROWS ||
+            body[1] < 1u || body[1] > SCR_CELL_COLS) break;
+        if (s->grid_rows != body[0] || s->grid_cols != body[1]) {
+            s->grid_rows = body[0]; s->grid_cols = body[1]; s->dirty = true;
+        }
+        s->rx_msgs++;
+        return true;
+
+    case SCR_SX_CELL: {
+        char f[2][SCR_TEXT + 1];
+        static const unsigned cap[2] = { SCR_CELL_LABEL, SCR_CELL_SUB };
+        unsigned r, c;
+        if (len < 4u || body[0] >= SCR_CELL_ROWS || body[1] >= SCR_CELL_COLS ||
+            body[2] > 15u) break;
+        r = body[0]; c = body[1];
+        if (!split_text(s, f, cap, 2, body + 4, end)) break;
+        if (s->cell_col[r][c] != body[2] || s->cell_flag[r][c] != (body[3] & 7u) ||
+            strcmp(s->cell_label[r][c], f[0]) || strcmp(s->cell_sub[r][c], f[1])) {
+            s->cell_col[r][c] = body[2];
+            s->cell_flag[r][c] = (uint8_t)(body[3] & 7u);
+            memcpy(s->cell_label[r][c], f[0], strlen(f[0]) + 1u);
+            memcpy(s->cell_sub[r][c], f[1], strlen(f[1]) + 1u);
             s->dirty = true;
         }
         s->rx_msgs++;
