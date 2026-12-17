@@ -50,6 +50,9 @@ enum { SCR_MODE_PARAMS = 0, SCR_MODE_BROWSER = 1, SCR_MODE_CELLS = 2 };
 #define SCR_CELL_ROWS 8
 #define SCR_CELL_COLS 16
 #define SCR_CELL_LABEL 6
+#define SCR_ROW_MUTE 1
+#define SCR_ROW_SEL  2
+#define SCR_ROW_SOLO 4
 #define SCR_LBL_ROWS 5
 #define SCR_LBL_COLS 5
 #define SCR_CELL_SUB 4
@@ -65,6 +68,7 @@ enum {
     SCR_SX_FOOT = 0x16,
     SCR_SX_GRID = 0x17,
     SCR_SX_CELL = 0x18,
+    SCR_SX_ROW  = 0x19,   /* row header: row colour flags vol name\0 */
 };
 
 typedef struct {
@@ -76,6 +80,9 @@ typedef struct {
     char value[SCR_SLOTS][SCR_VALUE + 1];
     uint8_t level[SCR_SLOTS];            /* 0..127                         */
     uint8_t flags[SCR_SLOTS];
+    bool rows_hdr;                       /* row headers present (list layout) */
+    uint8_t row_col[SCR_CELL_ROWS], row_flag[SCR_CELL_ROWS], row_vol[SCR_CELL_ROWS];
+    char row_name[SCR_CELL_ROWS][6];
     char crumb[SCR_TEXT + 1], bmain[SCR_BAND_TEXT + 1], bright[SCR_BAND_TEXT + 1];
     char foot[3][SCR_BAND_TEXT + 1];
     uint8_t grid_rows, grid_cols;

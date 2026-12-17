@@ -107,7 +107,8 @@ static void frame_rect(ui_dl_t *dl, int x0, int y0, int x1, int y1, int w,
 static void draw_cells(ui_dl_t *dl, const ui_theme_t *t, const scr_state_t *sc, int usb_ok)
 {
     int rows = sc->grid_rows ? sc->grid_rows : 1, cols = sc->grid_cols ? sc->grid_cols : 1;
-    int cw = UI_SCREEN_W / cols, chh = (FOOT_Y - BAND_H - 2) / rows;
+    int cw = UI_SCREEN_W / cols, chh = (FOOT_Y - BAND_H - 4) / rows;
+    if (!sc->rows_hdr && chh > cw && cols > 5) chh = cw;      /* square cells: a step looks like a step */
 
     gfx_rect(dl, 0, BAND_H - 1, UI_SCREEN_W, BAND_H - 1, t->ink, UI_ROLE_INK);
     gfx_text(dl, 6, 2, UI_FONT_BT_9, t->grey, sc->crumb, UI_ROLE_GREY);
@@ -117,10 +118,38 @@ static void draw_cells(ui_dl_t *dl, const ui_theme_t *t, const scr_state_t *sc, 
     if (usb_ok) gfx_rect(dl, 308, 3, 314, 9, t->ink, UI_ROLE_INK);
     else gfx_rect(dl, 308, 3, 314, 9, t->grey, UI_ROLE_GREY);
 
+    if (sc->rows_hdr) {                       /* list layout: header + steps + volume per row */
+        int rh = (FOOT_Y - BAND_H - 4) / (rows ? rows : 1);
+        if (rh > 24) rh = 24;
+        for (int r = 0; r < rows && r < SCR_CELL_ROWS; r++) {
+            int y0 = BAND_H + 3 + r * rh, y1 = y0 + rh - 3;
+            int col = sc->row_col[r], fl = sc->row_flag[r];
+            int mute = (fl & SCR_ROW_MUTE) != 0;
+            if (!fl && !sc->row_vol[r] && !sc->row_name[r][0]) continue;     /* no track on this row */
+            uint32_t rgb = t->track_colors[col & 15];
+            if (fl & SCR_ROW_SEL) frame_rect(dl, 2, y0 - 1, UI_SCREEN_W - 3, y1 + 1, 1, t->ink, UI_ROLE_INK);
+            gfx_rect(dl, 6, y0 + 2, 10, y1 - 2, rgb, UI_ROLE_TRACK);
+            gfx_text(dl, 15, y0 + 2, UI_FONT_BT_11, mute ? t->grey : t->ink, sc->row_name[r],
+                     mute ? UI_ROLE_GREY : UI_ROLE_INK);
+            for (int k = 0; k < cols && k < SCR_CELL_COLS; k++) {
+                int x0 = 62 + k * 10, x1 = x0 + 7;
+                int cf = sc->cell_flag[r][k], on = (cf & SCR_CELL_FILL) != 0;
+                if (on) gfx_rect(dl, x0, y0 + 1, x1, y1 - 1, rgb, UI_ROLE_TRACK);
+                else gfx_rect(dl, x0, y0 + 1, x1, y1 - 1, t->faint, UI_ROLE_FAINT);
+                if (cf & SCR_CELL_NOW) frame_rect(dl, x0 - 1, y0, x1 + 1, y1, 1, t->ink, UI_ROLE_INK);
+            }
+            if (mute) gfx_text(dl, 228, y0 + 2, UI_FONT_BT_11, t->red, "M", UI_ROLE_NOW);
+            else if (fl & SCR_ROW_SOLO) gfx_text(dl, 228, y0 + 2, UI_FONT_BT_11, t->ink, "S", UI_ROLE_INK);
+            gfx_rect(dl, 244, y0 + 6, 306, y0 + 8, t->faint, UI_ROLE_FAINT);
+            if (sc->row_vol[r])
+                gfx_rect(dl, 244, y0 + 6, 244 + (62 * sc->row_vol[r]) / 127, y0 + 8,
+                         mute ? t->grey : rgb, mute ? UI_ROLE_GREY : UI_ROLE_TRACK);
+        }
+    } else
     for (int r = 0; r < rows && r < SCR_CELL_ROWS; r++)
         for (int k = 0; k < cols && k < SCR_CELL_COLS; k++) {
-            int x0 = k * cw + 1, y0 = BAND_H + 1 + r * chh + 1;
-            int x1 = (k + 1) * cw - 1, y1 = BAND_H + 1 + (r + 1) * chh - 1;
+            int x0 = k * cw + 1, y0 = BAND_H + 3 + r * chh + 1;
+            int x1 = (k + 1) * cw - 1, y1 = BAND_H + 3 + (r + 1) * chh - 1;
             int col = sc->cell_col[r][k], fl = sc->cell_flag[r][k];
             int fill = (fl & SCR_CELL_FILL) != 0;
             uint32_t rgb = col ? t->track_colors[col] : t->faint;
@@ -132,7 +161,7 @@ static void draw_cells(ui_dl_t *dl, const ui_theme_t *t, const scr_state_t *sc, 
                 continue;
             }
             if (fill) gfx_rect(dl, x0, y0, x1, y1, rgb, role);
-            else frame_rect(dl, x0, y0, x1, y1, 1, rgb, role);
+            else gfx_rect(dl, x0, y0, x1, y1, t->faint, UI_ROLE_FAINT);   /* off step: dark block (1 px frames are not drawn) */
             if (cw >= 30 && txt) {
                 uint32_t fg = fill ? t->onInk : t->ink;
                 ui_role_t rfg = fill ? UI_ROLE_ON_INK : UI_ROLE_INK;
@@ -143,8 +172,16 @@ static void draw_cells(ui_dl_t *dl, const ui_theme_t *t, const scr_state_t *sc, 
                              fill ? UI_ROLE_ON_INK : UI_ROLE_GREY);
             }
             if (fl & SCR_CELL_SEL) frame_rect(dl, x0 - 1, y0 - 1, x1 + 1, y1 + 1, 2, t->ink, UI_ROLE_INK);
-            if (fl & SCR_CELL_NOW) frame_rect(dl, x0, y0, x1, y1, 2, t->red, UI_ROLE_NOW);
+            if (fl & SCR_CELL_NOW) frame_rect(dl, x0, y0, x1, y1, 2, t->ink, UI_ROLE_INK);
         }
+    if (!sc->rows_hdr && cols > 5 && rows <= 4) {   /* free text lines under a short grid */
+        int yl = BAND_H + 8 + rows * chh;
+        for (int i = 0; i < SCR_LINES && yl + 12 <= FOOT_Y; i++, yl += 13) {
+            if (!sc->line[i][0]) continue;
+            gfx_text(dl, 6, yl, UI_FONT_BT_11, sc->line_selected[i] ? t->ink : t->grey, sc->line[i],
+                     sc->line_selected[i] ? UI_ROLE_INK : UI_ROLE_GREY);
+        }
+    }
     gfx_text(dl, 6, FOOT_Y + 3, UI_FONT_BT_9, t->grey, sc->foot[0], UI_ROLE_GREY);
     gfx_text_box(dl, 100, FOOT_Y + 3, 120, 12, UI_ALIGN_CENTER, UI_FONT_BT_9, t->grey,
                  sc->foot[1], UI_ROLE_GREY);
@@ -167,7 +204,7 @@ static void draw_screen(int usb_ok)
     }
     gfx_rect(dl, 0, TITLE_H - 1, UI_SCREEN_W, TITLE_H - 1, t->ink, UI_ROLE_INK);
     gfx_text(dl, 6, 4, UI_FONT_BT_13, t->ink,
-             sc->title[0] ? sc->title : "USB CONTROLLER v3c", UI_ROLE_INK);
+             sc->title[0] ? sc->title : "USB CONTROLLER v5", UI_ROLE_INK);
     if (usb_ok) gfx_rect(dl, 304, 8, 312, 16, t->ink, UI_ROLE_INK);
     else gfx_rect(dl, 304, 8, 312, 16, t->grey, UI_ROLE_GREY);
     if (sc->mode == SCR_MODE_BROWSER) draw_browser(dl, t, sc);

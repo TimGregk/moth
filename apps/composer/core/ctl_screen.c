@@ -166,6 +166,25 @@ bool scr_handle_sysex(scr_state_t *s, const uint8_t *d, unsigned n)
         return true;
     }
 
+    case SCR_SX_ROW: {
+        char f[1][SCR_TEXT + 1];
+        static const unsigned cap[1] = { 5 };
+        unsigned r;
+        if (len < 4u || body[0] >= SCR_CELL_ROWS || body[1] > 15u || body[2] > 7u ||
+            body[3] > 127u) break;
+        r = body[0];
+        if (!split_text(s, f, cap, 1, body + 4, end)) break;
+        if (!s->rows_hdr || s->row_col[r] != body[1] || s->row_flag[r] != body[2] ||
+            s->row_vol[r] != body[3] || strcmp(s->row_name[r], f[0])) {
+            s->rows_hdr = true;
+            s->row_col[r] = body[1]; s->row_flag[r] = body[2]; s->row_vol[r] = body[3];
+            memcpy(s->row_name[r], f[0], strlen(f[0]) + 1u);
+            s->dirty = true;
+        }
+        s->rx_msgs++;
+        return true;
+    }
+
     case SCR_SX_CLEAR: {
         scr_state_t fresh;
         if (len != 0u) break;
