@@ -50,6 +50,8 @@ enum { SCR_MODE_PARAMS = 0, SCR_MODE_BROWSER = 1, SCR_MODE_CELLS = 2 };
 #define SCR_CELL_ROWS 8
 #define SCR_CELL_COLS 16
 #define SCR_CELL_LABEL 6
+#define SCR_LBL_ROWS 5
+#define SCR_LBL_COLS 5
 #define SCR_CELL_SUB 4
 enum { SCR_CELL_FILL = 1, SCR_CELL_SEL = 2, SCR_CELL_NOW = 4 };
 enum { SCR_FLAG_SELECTED = 1, SCR_FLAG_BIPOLAR = 1, SCR_FLAG_HILITE = 2 };
@@ -79,8 +81,10 @@ typedef struct {
     uint8_t grid_rows, grid_cols;
     uint8_t cell_col[SCR_CELL_ROWS][SCR_CELL_COLS];
     uint8_t cell_flag[SCR_CELL_ROWS][SCR_CELL_COLS];
-    char cell_label[SCR_CELL_ROWS][SCR_CELL_COLS][SCR_CELL_LABEL + 1];
-    char cell_sub[SCR_CELL_ROWS][SCR_CELL_COLS][SCR_CELL_SUB + 1];
+    /* Texts only exist for the top-left SCR_LBL_ROWS x SCR_LBL_COLS cells (the
+     * mode matrix): wider cells are too small for text and this saves 1.2 KB. */
+    char cell_label[SCR_LBL_ROWS][SCR_LBL_COLS][SCR_CELL_LABEL + 1];
+    char cell_sub[SCR_LBL_ROWS][SCR_LBL_COLS][SCR_CELL_SUB + 1];
     bool dirty;                          /* needs a redraw                 */
     uint32_t rx_msgs, rx_bad, truncated;
 } scr_state_t;

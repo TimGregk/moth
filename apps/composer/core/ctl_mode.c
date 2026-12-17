@@ -125,14 +125,15 @@ static void draw_cells(ui_dl_t *dl, const ui_theme_t *t, const scr_state_t *sc, 
             int fill = (fl & SCR_CELL_FILL) != 0;
             uint32_t rgb = col ? t->track_colors[col] : t->faint;
             ui_role_t role = col ? UI_ROLE_TRACK : UI_ROLE_FAINT;
-            if (!col && !sc->cell_label[r][k][0] && !fl) {
+            bool txt = (r < SCR_LBL_ROWS && k < SCR_LBL_COLS);
+            if (!col && !(txt && sc->cell_label[r][k][0]) && !fl) {
                 gfx_rect(dl, x0 + cw / 2 - 2, y0 + chh / 2 - 1, x0 + cw / 2, y0 + chh / 2 + 1,
                          t->faint, UI_ROLE_FAINT);
                 continue;
             }
             if (fill) gfx_rect(dl, x0, y0, x1, y1, rgb, role);
             else frame_rect(dl, x0, y0, x1, y1, 1, rgb, role);
-            if (cw >= 30) {
+            if (cw >= 30 && txt) {
                 uint32_t fg = fill ? t->onInk : t->ink;
                 ui_role_t rfg = fill ? UI_ROLE_ON_INK : UI_ROLE_INK;
                 gfx_text(dl, x0 + 3, y0 + 3, UI_FONT_BT_9, fg, sc->cell_label[r][k], rfg);
@@ -166,7 +167,7 @@ static void draw_screen(int usb_ok)
     }
     gfx_rect(dl, 0, TITLE_H - 1, UI_SCREEN_W, TITLE_H - 1, t->ink, UI_ROLE_INK);
     gfx_text(dl, 6, 4, UI_FONT_BT_13, t->ink,
-             sc->title[0] ? sc->title : "USB CONTROLLER v3", UI_ROLE_INK);
+             sc->title[0] ? sc->title : "USB CONTROLLER v3c", UI_ROLE_INK);
     if (usb_ok) gfx_rect(dl, 304, 8, 312, 16, t->ink, UI_ROLE_INK);
     else gfx_rect(dl, 304, 8, 312, 16, t->grey, UI_ROLE_GREY);
     if (sc->mode == SCR_MODE_BROWSER) draw_browser(dl, t, sc);

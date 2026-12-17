@@ -149,13 +149,18 @@ bool scr_handle_sysex(scr_state_t *s, const uint8_t *d, unsigned n)
             body[2] > 15u) break;
         r = body[0]; c = body[1];
         if (!split_text(s, f, cap, 2, body + 4, end)) break;
-        if (s->cell_col[r][c] != body[2] || s->cell_flag[r][c] != (body[3] & 7u) ||
-            strcmp(s->cell_label[r][c], f[0]) || strcmp(s->cell_sub[r][c], f[1])) {
-            s->cell_col[r][c] = body[2];
-            s->cell_flag[r][c] = (uint8_t)(body[3] & 7u);
-            memcpy(s->cell_label[r][c], f[0], strlen(f[0]) + 1u);
-            memcpy(s->cell_sub[r][c], f[1], strlen(f[1]) + 1u);
-            s->dirty = true;
+        {
+            bool txt = (r < SCR_LBL_ROWS && c < SCR_LBL_COLS);
+            if (s->cell_col[r][c] != body[2] || s->cell_flag[r][c] != (body[3] & 7u) ||
+                (txt && (strcmp(s->cell_label[r][c], f[0]) || strcmp(s->cell_sub[r][c], f[1])))) {
+                s->cell_col[r][c] = body[2];
+                s->cell_flag[r][c] = (uint8_t)(body[3] & 7u);
+                if (txt) {
+                    memcpy(s->cell_label[r][c], f[0], strlen(f[0]) + 1u);
+                    memcpy(s->cell_sub[r][c], f[1], strlen(f[1]) + 1u);
+                }
+                s->dirty = true;
+            }
         }
         s->rx_msgs++;
         return true;
