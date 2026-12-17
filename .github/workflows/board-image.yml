@@ -15,7 +15,7 @@ jobs:
       - uses: actions/checkout@v4
         with:
           submodules: recursive
-      - name: Arm GNU toolchain 14.2.rel1
+      - name: Arm GNU toolchain 14.2.rel1 (the version Moth's size gates were measured with)
         run: |
           set -e
           URL=https://developer.arm.com/-/media/Files/downloads/gnu/14.2.rel1/binrel/arm-gnu-toolchain-14.2.rel1-x86_64-arm-none-eabi.tar.xz
@@ -30,21 +30,14 @@ jobs:
         run: sudo apt-get install -y python3
       - name: Build the Play image (Moth + USB controller mode)
         run: |
-          set +e
           arm-none-eabi-gcc --version | head -1
-          make -C apps/composer PLAY=1 IMAGE_NAME=moth_ctl image > /tmp/build.log 2>&1
-          rc=$?
-          if [ $rc -ne 0 ]; then
-            grep -m10 -E "error|Error|overflow|undefined|No such|not found" /tmp/build.log | while IFS= read -r l; do echo "::error::${l:0:300}"; done
-          fi
-          tail -15 /tmp/build.log
-          find . -name '*.ppf' -exec ls -l {} \;
-          exit $rc
+          make -C apps/composer PLAY=1 IMAGE_NAME=moth_ctl image
+          ls -l build/*.ppf
+      - name: Size of the image
+        run: |
+          arm-none-eabi-size build/composer.elf || true
+          ls -l build/composer.bin || true
       - uses: actions/upload-artifact@v4
-        if: always()
         with:
           name: moth_ctl
-          path: |
-            apps/composer/build/*.ppf
-            build/*.ppf
-          if-no-files-found: error
+          path: build/*.ppf
