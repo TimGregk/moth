@@ -166,7 +166,7 @@ static void draw_screen(int usb_ok)
     }
     gfx_rect(dl, 0, TITLE_H - 1, UI_SCREEN_W, TITLE_H - 1, t->ink, UI_ROLE_INK);
     gfx_text(dl, 6, 4, UI_FONT_BT_13, t->ink,
-             sc->title[0] ? sc->title : "USB CONTROLLER", UI_ROLE_INK);
+             sc->title[0] ? sc->title : "USB CONTROLLER v3", UI_ROLE_INK);
     if (usb_ok) gfx_rect(dl, 304, 8, 312, 16, t->ink, UI_ROLE_INK);
     else gfx_rect(dl, 304, 8, 312, 16, t->grey, UI_ROLE_GREY);
     if (sc->mode == SCR_MODE_BROWSER) draw_browser(dl, t, sc);
