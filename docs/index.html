@@ -183,7 +183,7 @@
     <p class="note" id="chip-why" style="margin-top:10px; display:none;"></p>
     <label id="ack-row" class="note" style="display:none; gap:8px; align-items:flex-start; margin-top:10px;">
       <input type="checkbox" id="ack">
-      <span>I can't identify it here, but I'm sure this is a Play <strong>Rev 1 (MK66)</strong>. Flashing a Rev 2 may leave it unbootable.</span>
+      <span>I can't identify it here, but I'm sure this is a Play <strong>Rev 1 (MK66)</strong>. Flashing a Rev 2 or Play+ may leave it unbootable.</span>
     </label>
   </section>
 
@@ -254,6 +254,7 @@
   // come from the official 1.6.0 .ppf, which carries two images: the MK66
   // image reports USB 1.10, device class 0x00 and CDC + audio + HID
   // interfaces; the i.MX RT image reports USB 2.00, device class 0xEF.
+  // A Play+ on official 1.3.0 firmware reports the same USB 2.00, class 0xEF.
   // Both use 16D0:0EA0.  Moth reports 1209:0001/0002, manufacturer
   // "libplay", and only builds for the MK66.  Anything else is "unknown".
   function classifyPlay(d) {
@@ -266,7 +267,7 @@
     }
     if (d.vendorId === VID && d.productId === PID) {
       if (bcd === 0x200 && d.deviceClass === 0xEF) {
-        return { chip: "imx", why: `Official firmware reporting USB ${bcdTxt}, class 0xEF: this is a Play Rev 2 (i.MX RT). Moth does not run on it.` };
+        return { chip: "imx", why: `Official firmware reporting USB ${bcdTxt}, class 0xEF: this is a Play Rev 2 or Play+ (i.MX RT). Moth does not run on it.` };
       }
       const appMode = ifc.includes(0x02) && ifc.includes(0x01);
       if (bcd === 0x110 && d.deviceClass === 0x00 && appMode) {
@@ -285,7 +286,7 @@
     chip = result ? result.chip : null;
     chipStatus.className = "pill";
     if (chip === "k66") { chipStatus.textContent = "MK66 (Rev 1) confirmed"; chipStatus.classList.add("ok"); }
-    else if (chip === "imx") { chipStatus.textContent = "i.MX RT (Rev 2): not supported"; chipStatus.classList.add("bad"); }
+    else if (chip === "imx") { chipStatus.textContent = "i.MX RT (Rev 2 or Play+): not supported"; chipStatus.classList.add("bad"); }
     else if (chip === "unknown") { chipStatus.textContent = "Can't confirm"; chipStatus.classList.add("bad"); }
     else chipStatus.textContent = "Not identified";
     chipWhy.textContent = result ? result.why : "";
