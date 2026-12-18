@@ -13,6 +13,7 @@ void ctl_init(ctl_state_t *s)
     memset(s, 0, sizeof *s);
     s->brightness = 255;
     s->power_budget = CTL_POWER_DEFAULT;
+    s->touch_mode = 1u;
     s->dirty = true;
     scr_init(&s->scr);
 }
@@ -218,6 +219,11 @@ static bool handle_sysex(ctl_state_t *s, const midi_msg_t *m)
         s->scr_brt_req = (uint8_t)(d[3] < 10u ? 10u : (d[3] > 100u ? 100u : d[3]));
         s->rx_led_msgs++;
         return false;                               /* LED frame untouched */
+    case CTL_SX_TOUCHMODE:                          /* F0 7D 07 mode F7 */
+        if (n != 5u) break;
+        s->touch_mode = d[3] > 2u ? 2u : d[3];
+        s->rx_led_msgs++;
+        return false;
     case CTL_SX_CLEAR:                              /* F0 7D 04 F7 */
         if (n != 4u) break;
         clear_all(s);

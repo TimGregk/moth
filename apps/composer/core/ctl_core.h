@@ -52,6 +52,7 @@ enum {
     CTL_SX_BRIGHT = 0x03,
     CTL_SX_CLEAR = 0x04,
     CTL_SX_POWER = 0x05,
+    CTL_SX_TOUCHMODE = 0x07,    /* F0 7D 07 mode F7 : how the touch status is released (0 none, 1 clear after read, 2 clear before read) */
     CTL_SX_SCRBRT = 0x06,       /* F0 7D 06 pct F7 : screen backlight 10..100 % */
 };
 
@@ -77,6 +78,7 @@ typedef struct {
     uint8_t rgb[CTL_ROWS][CTL_COLS][3];   /* what the host asked for        */
     uint8_t brightness;                   /* 0..255                         */
     uint8_t power_budget;                 /* 1..127, see CTL_POWER_DEFAULT  */
+    uint8_t touch_mode;                   /* 0..2, default 1 (see CTL_SX_TOUCHMODE) */
     uint8_t scr_brt_req;                  /* 10..100 = backlight change to apply, 0 = none */
     bool dirty;                           /* frame needs to be pushed       */
     uint32_t rx_led_msgs;                 /* accepted LED messages          */

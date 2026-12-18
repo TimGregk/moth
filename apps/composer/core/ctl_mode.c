@@ -5,6 +5,7 @@
 #include "ui/gfx.h"
 #include "ui/backend_hal.h"
 #include "hal_touch.h"
+#include "hal_i2c.h"
 #include <string.h>
 
 #define CTL_FLAG_PATH "CTLBOOT.FLG"
@@ -315,7 +316,12 @@ void ctl_mode_service(uint32_t now_ms)
                 }
                 continue;
             }
+            /* The touch status stays latched until the chip's interrupt flag is
+             * cleared (main control register 0x00 <- 0): without this a knob
+             * that was touched once never reports again. */
+            if (s_ctl.touch_mode == 2u) (void)hal_i2c_write_reg(bus, HAL_TOUCH_ADDR, 0x00, 0x00);
             if (hal_touch_read(bus, &st) == 0) {
+                if (s_ctl.touch_mode == 1u) (void)hal_i2c_write_reg(bus, HAL_TOUCH_ADDR, 0x00, 0x00);
                 s_touch_fail[b] = 0;
                 mask |= hal_touch_knob_mask(st, b);
                 if (st != s_touch_raw[b]) { s_touch_raw[b] = st; s_touch_raw_tx |= (uint8_t)(1u << b); }
