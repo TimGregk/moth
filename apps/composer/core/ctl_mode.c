@@ -4,6 +4,7 @@
 #include "ctl_core.h"
 #include "ui/gfx.h"
 #include "ui/backend_hal.h"
+#include "hal_touch.h"
 #include <string.h>
 
 #define CTL_FLAG_PATH "CTLBOOT.FLG"
@@ -16,6 +17,10 @@ static uint32_t s_enc_down_ms;           /* 0 = not held */
 static uint32_t s_last_draw_ms;
 static int s_last_cfg = -1;
 static int s_flag_cache = -1;
+static uint16_t s_touch_mask;            /* knobs currently touched (bit = knob 0..14) */
+static uint32_t s_touch_next_ms;
+static int s_touch_ok[2];                /* touch chip answered at init (bank 0 = I2C0, bank 1 = I2C2) */
+#define CTL_TOUCH_PERIOD_MS 25u
 
 int ctl_mode_active(void) { return s_active; }
 
@@ -227,6 +232,10 @@ void ctl_mode_enter(void)
     s_ctl.dirty = true;
     s_ctl.scr.dirty = true;
     s_enc_down_ms = 0u;
+    s_touch_mask = 0u;
+    s_touch_next_ms = 0u;
+    s_touch_ok[0] = (hal_touch_init(0) == 0);
+    s_touch_ok[1] = (hal_touch_init(2) == 0);
     s_last_cfg = -1;
     s_last_draw_ms = 0u;
     s_active = 1;
@@ -275,6 +284,19 @@ void ctl_mode_service(uint32_t now_ms)
         int slot = hal_knobs15_slot(k);
         if (slot < 0) continue;
         if (ctl_make_knob_msg(k, hal_knobs15_take_delta(slot), &m)) send_usb(&m);
+    }
+    /* Knob touch (capacitive): polled every 25 ms, edges -> Note On/Off ch4. */
+    if ((s_touch_ok[0] || s_touch_ok[1]) && (int32_t)(now_ms - s_touch_next_ms) >= 0) {
+        uint16_t st0 = 0, st1 = 0, mask = 0;
+        s_touch_next_ms = now_ms + CTL_TOUCH_PERIOD_MS;
+        if (s_touch_ok[0] && hal_touch_read(0, &st0) == 0) mask |= hal_touch_knob_mask(st0, 0);
+        if (s_touch_ok[1] && hal_touch_read(2, &st1) == 0) mask |= hal_touch_knob_mask(st1, 1);
+        uint16_t diff = (uint16_t)(mask ^ s_touch_mask);
+        for (int k = 0; k < CTL_KNOBS; k++) {
+            if (!((diff >> k) & 1u)) continue;
+            if (ctl_make_touch_msg(k, ((mask >> k) & 1u) != 0u, &m)) send_usb(&m);
+        }
+        s_touch_mask = mask;
     }
     if (ctl_make_encoder_msg(hal_encoder_poll(), &m)) send_usb(&m);
 

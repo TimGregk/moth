@@ -99,6 +99,17 @@ bool ctl_make_button_msg(int channel, bool down, midi_msg_t *out)
     return true;
 }
 
+bool ctl_make_touch_msg(int knob, bool down, midi_msg_t *out)
+{
+    if (knob < 0 || knob >= CTL_KNOBS) return false;
+    memset(out, 0, sizeof *out);
+    out->type = down ? MIDI_MSG_NOTE_ON : MIDI_MSG_NOTE_OFF;
+    out->channel = CTL_TOUCH_CH;
+    out->data1 = (uint8_t)knob;
+    out->data2 = down ? CTL_PAD_VELOCITY : 0;
+    return true;
+}
+
 static bool make_relative_cc(int cc, int delta, midi_msg_t *out)
 {
     if (delta == 0) return false;

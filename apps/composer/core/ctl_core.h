@@ -43,6 +43,7 @@
 #define CTL_ENCODER_CC 15          /* encoder -> CC 15, channel 1         */
 #define CTL_BUTTONS 12             /* mux channels: 5 screen keys, 6 function keys, encoder push */
 #define CTL_BUTTON_CH 2            /* buttons -> channel 3 (0-based 2), note = mux channel 0..11 */
+#define CTL_TOUCH_CH 3             /* knob touch -> channel 4 (0-based 3), Note On/Off, note = knob 0..14 */
 #define CTL_SYSEX_ID 0x7D          /* non-commercial / educational ID     */
 
 enum {
@@ -98,6 +99,7 @@ bool ctl_make_encoder_msg(int detents, midi_msg_t *out);        /* CC 64+delta *
 /* Mux button (HAL channel 0..11, see hal_buttons_mux_name): Note On/Off on
  * channel 3, note = channel.  The buttons have no LED the host can drive. */
 bool ctl_make_button_msg(int channel, bool down, midi_msg_t *out);
+bool ctl_make_touch_msg(int knob, bool down, midi_msg_t *out);      /* Note On/Off ch4, note = knob */
 
 /* Brightness to give the LED driver: the requested brightness, lowered when
  * the frame would exceed the power budget.  Never 0 for a non-black frame. */
