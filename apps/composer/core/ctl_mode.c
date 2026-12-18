@@ -316,6 +316,10 @@ void ctl_mode_service(uint32_t now_ms)
         return;
     }
 
+    if (s_ctl.scr_brt_req) {                      /* backlight asked by the host (SysEx 06) */
+        ui_backend_hal_set_brightness((int)s_ctl.scr_brt_req);
+        s_ctl.scr_brt_req = 0u;
+    }
     if (s_ctl.dirty && !hal_ws2812_busy()) {
         push_leds();
         s_ctl.dirty = false;

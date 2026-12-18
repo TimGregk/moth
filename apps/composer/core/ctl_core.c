@@ -202,6 +202,11 @@ static bool handle_sysex(ctl_state_t *s, const midi_msg_t *m)
         }
         s->rx_led_msgs++;
         return s->dirty;
+    case CTL_SX_SCRBRT:                             /* F0 7D 06 pct F7 */
+        if (n != 5u) break;
+        s->scr_brt_req = (uint8_t)(d[3] < 10u ? 10u : (d[3] > 100u ? 100u : d[3]));
+        s->rx_led_msgs++;
+        return false;                               /* LED frame untouched */
     case CTL_SX_CLEAR:                              /* F0 7D 04 F7 */
         if (n != 4u) break;
         clear_all(s);
