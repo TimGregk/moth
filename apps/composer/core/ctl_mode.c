@@ -19,7 +19,12 @@ static int s_last_cfg = -1;
 static int s_flag_cache = -1;
 static uint16_t s_touch_mask;            /* knobs currently touched (bit = knob 0..14) */
 static uint32_t s_touch_next_ms;
-static int s_touch_ok[2];                /* touch chip answered at init (bank 0 = I2C0, bank 1 = I2C2) */
+static int s_touch_ok[2];
+static uint8_t s_touch_fail[2];
+static uint32_t s_touch_retry_ms[2];
+static uint32_t s_touch_diag_ms;
+static uint16_t s_touch_raw[2];
+static uint8_t s_touch_raw_tx;                /* touch chip answered at init (bank 0 = I2C0, bank 1 = I2C2) */
 #define CTL_TOUCH_PERIOD_MS 25u
 
 int ctl_mode_active(void) { return s_active; }
@@ -236,6 +241,11 @@ void ctl_mode_enter(void)
     s_touch_next_ms = 0u;
     s_touch_ok[0] = (hal_touch_init(0) == 0);
     s_touch_ok[1] = (hal_touch_init(2) == 0);
+    s_touch_fail[0] = s_touch_fail[1] = 0u;
+    s_touch_retry_ms[0] = s_touch_retry_ms[1] = 0u;
+    s_touch_diag_ms = 0u;
+    s_touch_raw[0] = s_touch_raw[1] = 0u;
+    s_touch_raw_tx = 3u;
     s_last_cfg = -1;
     s_last_draw_ms = 0u;
     s_active = 1;
@@ -285,18 +295,61 @@ void ctl_mode_service(uint32_t now_ms)
         if (slot < 0) continue;
         if (ctl_make_knob_msg(k, hal_knobs15_take_delta(slot), &m)) send_usb(&m);
     }
-    /* Knob touch (capacitive): polled every 25 ms, edges -> Note On/Off ch4. */
-    if ((s_touch_ok[0] || s_touch_ok[1]) && (int32_t)(now_ms - s_touch_next_ms) >= 0) {
-        uint16_t st0 = 0, st1 = 0, mask = 0;
+    /* Knob touch (capacitive): polled every 25 ms, edges -> Note On/Off ch4.
+     * A chip that did not answer is re-initialised every second (the keypad
+     * driver shortens the I2C timeout, so a single init can fail); a chip that
+     * stops answering is re-initialised too.  Diagnostics go out as CC on
+     * channel 4: CC0 = status (bit0/bit1 chip ok, bit2/bit3 chip read errors),
+     * CC10..12 / CC20..22 = raw 16-bit state of chip 0 / 1 in 7-bit chunks. */
+    if ((int32_t)(now_ms - s_touch_next_ms) >= 0) {
+        uint16_t mask = 0;
+        int changed = 0;
         s_touch_next_ms = now_ms + CTL_TOUCH_PERIOD_MS;
-        if (s_touch_ok[0] && hal_touch_read(0, &st0) == 0) mask |= hal_touch_knob_mask(st0, 0);
-        if (s_touch_ok[1] && hal_touch_read(2, &st1) == 0) mask |= hal_touch_knob_mask(st1, 1);
+        for (int b = 0; b < 2; b++) {
+            uint8_t bus = (uint8_t)(b ? 2 : 0);
+            uint16_t st = 0;
+            if (!s_touch_ok[b]) {
+                if ((int32_t)(now_ms - s_touch_retry_ms[b]) >= 0) {
+                    s_touch_retry_ms[b] = now_ms + 1000u;
+                    if (hal_touch_init(bus) == 0) { s_touch_ok[b] = 1; s_touch_fail[b] = 0; changed = 1; }
+                }
+                continue;
+            }
+            if (hal_touch_read(bus, &st) == 0) {
+                s_touch_fail[b] = 0;
+                mask |= hal_touch_knob_mask(st, b);
+                if (st != s_touch_raw[b]) { s_touch_raw[b] = st; s_touch_raw_tx |= (uint8_t)(1u << b); }
+            } else if (++s_touch_fail[b] >= 20) {
+                s_touch_ok[b] = 0;
+                s_touch_retry_ms[b] = now_ms;
+                changed = 1;
+            }
+        }
         uint16_t diff = (uint16_t)(mask ^ s_touch_mask);
         for (int k = 0; k < CTL_KNOBS; k++) {
             if (!((diff >> k) & 1u)) continue;
             if (ctl_make_touch_msg(k, ((mask >> k) & 1u) != 0u, &m)) send_usb(&m);
         }
         s_touch_mask = mask;
+        if ((int32_t)(now_ms - s_touch_diag_ms) >= 2000) {      /* periodic refresh */
+            s_touch_diag_ms = now_ms;
+            changed = 1;
+            s_touch_raw_tx = 3u;
+        }
+        if (changed) {
+            int status = (s_touch_ok[0] ? 1 : 0) | (s_touch_ok[1] ? 2 : 0) |
+                         (s_touch_fail[0] ? 4 : 0) | (s_touch_fail[1] ? 8 : 0);
+            if (ctl_make_diag_msg(0, status, &m)) send_usb(&m);
+        }
+        for (int b = 0; b < 2; b++) {
+            if (!((s_touch_raw_tx >> b) & 1u)) continue;
+            int base = b ? 20 : 10;
+            uint16_t r = s_touch_raw[b];
+            if (ctl_make_diag_msg(base, r & 0x7F, &m)) send_usb(&m);
+            if (ctl_make_diag_msg(base + 1, (r >> 7) & 0x7F, &m)) send_usb(&m);
+            if (ctl_make_diag_msg(base + 2, (r >> 14) & 0x03, &m)) send_usb(&m);
+        }
+        s_touch_raw_tx = 0u;
     }
     if (ctl_make_encoder_msg(hal_encoder_poll(), &m)) send_usb(&m);
 

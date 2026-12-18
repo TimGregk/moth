@@ -101,6 +101,7 @@ bool ctl_make_encoder_msg(int detents, midi_msg_t *out);        /* CC 64+delta *
 /* Mux button (HAL channel 0..11, see hal_buttons_mux_name): Note On/Off on
  * channel 3, note = channel.  The buttons have no LED the host can drive. */
 bool ctl_make_button_msg(int channel, bool down, midi_msg_t *out);
+bool ctl_make_diag_msg(int cc, int val, midi_msg_t *out);                /* CC on ch4 (touch diagnostics), 7-bit value */
 bool ctl_make_touch_msg(int knob, bool down, midi_msg_t *out);      /* Note On/Off ch4, note = knob */
 
 /* Brightness to give the LED driver: the requested brightness, lowered when
