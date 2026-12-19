@@ -62,4 +62,8 @@ position and the grains are hairlines (sub-pixel `gfx_strip`, because an EVE rec
 The window edges have a short foot top and bottom, the grains are short ticks on the centre line.
 
 ## Firmware revision on screen (v12)
-Every controller view shows the firmware revision (`CTL_FW_VERSION` in `ctl_mode.h`, e.g. `FW v12`) in grey at the top right of the header, so you can tell which build is flashed. It is bumped with every patch (v11 = SCAN SysEx routing fix, v12 = this header, v13 = S-4 style SCAN).
+Every controller view shows the firmware revision (`CTL_FW_VERSION` in `ctl_mode.h`, e.g. `FW v12`) in grey at the top right of the header, so you can tell which build is flashed. It is bumped with every patch (v11 = SCAN SysEx routing fix, v12 = this header, v13 = S-4 style SCAN, v14 = knob tip + touch debounce).
+
+## Knob tip and touch debounce (v14)
+- `F0 7D 1D name 00 value F7` (ASCII, <= 24 chars each): on the SCOPE view the name and value of the knob being touched are drawn bottom-right, without leaving the view. An empty name hides the tip.
+- Knob touch is debounced in the firmware: touched after 3 consecutive polls (75 ms), released after 2 (50 ms), which removes stray triggers.

@@ -228,6 +228,19 @@ bool scr_handle_sysex(scr_state_t *s, const uint8_t *d, unsigned n)
         return true;
     }
 
+    case SCR_SX_TIP: {
+        char f[2][SCR_TEXT + 1];
+        static const unsigned cap[2] = { SCR_TEXT, SCR_TEXT };
+        if (!split_text(s, f, cap, 2, body, end)) break;
+        if (strcmp(s->tip[0], f[0]) || strcmp(s->tip[1], f[1])) {
+            memcpy(s->tip[0], f[0], strlen(f[0]) + 1u);
+            memcpy(s->tip[1], f[1], strlen(f[1]) + 1u);
+            s->dirty = true;
+        }
+        s->rx_msgs++;
+        return true;
+    }
+
     case SCR_SX_CLEAR: {
         scr_state_t fresh;
         if (len != 0u) break;

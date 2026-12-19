@@ -243,6 +243,12 @@ static void draw_scope(ui_dl_t *dl, const ui_theme_t *t, const scr_state_t *sc)
     }
     /* scan position: one hairline over the whole height (drawn last, on top) */
     if (sc->scope_flags & 1u) hline_v(dl, xp, SCOPE_Y0, SCOPE_Y1, HAIR, t->ink, UI_ROLE_INK);
+    /* knob tip (v14): name + value of the knob being touched, bottom-right, the view does not change */
+    if (sc->tip[0][0]) {
+        gfx_rect(dl, 190, 198, UI_SCREEN_W, UI_SCREEN_H, t->paper, UI_ROLE_PAPER);
+        gfx_text_box(dl, 190, 202, UI_SCREEN_W - 196, 14, UI_ALIGN_RIGHT, UI_FONT_BT_11, t->grey, sc->tip[0], UI_ROLE_GREY);
+        gfx_text_box(dl, 190, 218, UI_SCREEN_W - 196, 14, UI_ALIGN_RIGHT, UI_FONT_BT_11, t->ink, sc->tip[1], UI_ROLE_INK);
+    }
     gfx_text(dl, 6, 204, UI_FONT_BT_11, t->ink, sc->scope_info[0], UI_ROLE_INK);
     gfx_text(dl, 6, 220, UI_FONT_BT_11, t->grey, sc->scope_info[1], UI_ROLE_GREY);
 }
@@ -379,6 +385,21 @@ void ctl_mode_service(uint32_t now_ms)
                 s_touch_retry_ms[b] = now_ms;
                 changed = 1;
             }
+        }
+        /* v14 debounce: a knob counts as touched after 3 consecutive polls (75 ms) and released after 2
+         * (50 ms), so a stray capacitive spike or a brush no longer fires a touch. */
+        {
+            static uint8_t cnt[CTL_KNOBS];
+            uint16_t stable = s_touch_mask;
+            for (int k = 0; k < CTL_KNOBS; k++) {
+                uint16_t raw = (uint16_t)((mask >> k) & 1u), cur = (uint16_t)((stable >> k) & 1u);
+                if (raw == cur) { cnt[k] = 0; continue; }
+                if (++cnt[k] >= (raw ? 3u : 2u)) {
+                    cnt[k] = 0;
+                    stable = (uint16_t)(raw ? (stable | (1u << k)) : (stable & ~(1u << k)));
+                }
+            }
+            mask = stable;
         }
         uint16_t diff = (uint16_t)(mask ^ s_touch_mask);
         for (int k = 0; k < CTL_KNOBS; k++) {

@@ -78,6 +78,7 @@ enum {
     SCR_SX_ROW  = 0x19,   /* row header: row colour flags vol name\0 */
     SCR_SX_SCOPE = 0x1A,  /* waveform data: chunk(0..9) then 32 values 0..127 (peak per column) */
     SCR_SX_SCOPEMETA = 0x1B, /* window a(2) b(2) pos(2) flags (14-bit LSB first), then info1 00 info2 */
+    SCR_SX_TIP = 0x1D,    /* v14: knob tip drawn bottom-right on the SCOPE view: name 00 value (empty name = hidden) */
     SCR_SX_GRAINS = 0x1C, /* up to 12 grain positions 0..127 (127 = none is not used: just send fewer) */
 };
 
@@ -109,6 +110,7 @@ typedef struct {
     uint8_t scope_flags;                 /* bit0 = show the position marker  */
     char scope_info[2][SCR_TEXT + 1];
     uint8_t grain[SCR_GRAINS], n_grain;
+    char tip[2][SCR_TEXT + 1];           /* v14: name / value of the knob being touched (SCOPE view) */
     bool dirty;                          /* needs a redraw                 */
     uint32_t rx_msgs, rx_bad, truncated;
 } scr_state_t;
