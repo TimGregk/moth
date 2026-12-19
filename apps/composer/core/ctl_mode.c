@@ -200,6 +200,52 @@ static void draw_cells(ui_dl_t *dl, const ui_theme_t *t, const scr_state_t *sc, 
                  sc->foot[2], UI_ROLE_GREY);
 }
 
+/* SCOPE view: the granular source (peak per column, 1 px per column = 320 columns),
+ * the scan window drawn in ink with the rest greyed out, the scan position
+ * (solid line with a clear gap + marker) and the grains alive (small boxes on the
+ * centre line).  Two info lines below.  gfx_rect corners are x1/y1 EXCLUSIVE. */
+#define SCOPE_Y0 30
+#define SCOPE_Y1 190
+static void draw_scope(ui_dl_t *dl, const ui_theme_t *t, const scr_state_t *sc)
+{
+    const int mid = (SCOPE_Y0 + SCOPE_Y1) / 2, half = (SCOPE_Y1 - SCOPE_Y0) / 2 - 4;
+    const int xa = (int)(((uint32_t)sc->scope_a * (UI_SCREEN_W - 2)) / 16383u);
+    const int xb = (int)(((uint32_t)sc->scope_b * (UI_SCREEN_W - 2)) / 16383u);
+    const int xp = (int)(((uint32_t)sc->scope_pos * (UI_SCREEN_W - 2)) / 16383u);
+
+    gfx_rect(dl, 0, mid, UI_SCREEN_W, mid + 1, t->faint, UI_ROLE_FAINT);      /* centre line */
+    for (int i = 0; i < SCR_SCOPE_COLS; i++) {
+        int h = (sc->scope[i] * half + 63) / 127;
+        int in = (i >= xa && i <= xb);
+        if (h < 1) h = 1;
+        gfx_rect(dl, i, mid - h, i + 1, mid + h + 1, in ? t->ink : t->grey,
+                 in ? UI_ROLE_INK : UI_ROLE_GREY);
+    }
+    /* window edges: 2 px bars with a foot pointing inwards, top and bottom */
+    gfx_rect(dl, xa, SCOPE_Y0 - 3, xa + 2, SCOPE_Y1 + 3, t->ink, UI_ROLE_INK);
+    gfx_rect(dl, xa, SCOPE_Y0 - 3, xa + 9, SCOPE_Y0 - 1, t->ink, UI_ROLE_INK);
+    gfx_rect(dl, xa, SCOPE_Y1 + 1, xa + 9, SCOPE_Y1 + 3, t->ink, UI_ROLE_INK);
+    gfx_rect(dl, xb - 1, SCOPE_Y0 - 3, xb + 1, SCOPE_Y1 + 3, t->ink, UI_ROLE_INK);
+    gfx_rect(dl, xb - 8, SCOPE_Y0 - 3, xb + 1, SCOPE_Y0 - 1, t->ink, UI_ROLE_INK);
+    gfx_rect(dl, xb - 8, SCOPE_Y1 + 1, xb + 1, SCOPE_Y1 + 3, t->ink, UI_ROLE_INK);
+    /* scan position: clear gap, solid 2 px line, arrow marker under the wave */
+    if (sc->scope_flags & 1u) {
+        gfx_rect(dl, xp - 3, SCOPE_Y0, xp + 4, SCOPE_Y1 + 1, t->paper, UI_ROLE_PAPER);
+        gfx_rect(dl, xp, SCOPE_Y0, xp + 2, SCOPE_Y1 + 1, t->ink, UI_ROLE_INK);
+        gfx_rect(dl, xp - 5, SCOPE_Y1 + 4, xp + 7, SCOPE_Y1 + 6, t->ink, UI_ROLE_INK);
+        gfx_rect(dl, xp - 3, SCOPE_Y1 + 6, xp + 5, SCOPE_Y1 + 8, t->ink, UI_ROLE_INK);
+        gfx_rect(dl, xp - 1, SCOPE_Y1 + 8, xp + 3, SCOPE_Y1 + 10, t->ink, UI_ROLE_INK);
+    }
+    /* grains alive */
+    for (int g = 0; g < sc->n_grain; g++) {
+        int gx = (sc->grain[g] * (UI_SCREEN_W - 6)) / 127;
+        gfx_rect(dl, gx, mid - 5, gx + 6, mid + 6, t->paper, UI_ROLE_PAPER);
+        gfx_rect(dl, gx + 1, mid - 4, gx + 5, mid + 5, t->ink, UI_ROLE_INK);
+    }
+    gfx_text(dl, 6, 204, UI_FONT_BT_11, t->ink, sc->scope_info[0], UI_ROLE_INK);
+    gfx_text(dl, 6, 220, UI_FONT_BT_11, t->grey, sc->scope_info[1], UI_ROLE_GREY);
+}
+
 static void draw_screen(int usb_ok)
 {
     const ui_theme_t *t = ui_theme_bigtype();
@@ -219,6 +265,7 @@ static void draw_screen(int usb_ok)
     if (usb_ok) gfx_rect(dl, 304, 8, 312, 16, t->ink, UI_ROLE_INK);
     else gfx_rect(dl, 304, 8, 312, 16, t->grey, UI_ROLE_GREY);
     if (sc->mode == SCR_MODE_BROWSER) draw_browser(dl, t, sc);
+    else if (sc->mode == SCR_MODE_SCOPE) draw_scope(dl, t, sc);
     else draw_params(dl, t, sc);
     ui_backend_hal_render(dl);
 }

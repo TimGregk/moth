@@ -54,7 +54,7 @@ bool scr_handle_sysex(scr_state_t *s, const uint8_t *d, unsigned n)
 
     switch (d[2]) {
     case SCR_SX_MODE:
-        if (len != 1u || body[0] > 2u) break;
+        if (len != 1u || body[0] > 3u) break;
         if (s->mode != body[0]) { s->mode = body[0]; s->dirty = true; }
         s->rx_msgs++;
         return true;
@@ -181,6 +181,49 @@ bool scr_handle_sysex(scr_state_t *s, const uint8_t *d, unsigned n)
             memcpy(s->row_name[r], f[0], strlen(f[0]) + 1u);
             s->dirty = true;
         }
+        s->rx_msgs++;
+        return true;
+    }
+
+    case SCR_SX_SCOPE: {
+        unsigned ch, i, changed = 0;
+        if (len != 1u + SCR_SCOPE_CHUNK || body[0] >= SCR_SCOPE_COLS / SCR_SCOPE_CHUNK) break;
+        ch = body[0];
+        for (i = 0; i < SCR_SCOPE_CHUNK; i++)
+            if (s->scope[ch * SCR_SCOPE_CHUNK + i] != body[1 + i]) {
+                s->scope[ch * SCR_SCOPE_CHUNK + i] = body[1 + i]; changed = 1;
+            }
+        if (changed) s->dirty = true;
+        s->rx_msgs++;
+        return true;
+    }
+
+    case SCR_SX_SCOPEMETA: {
+        char f[2][SCR_TEXT + 1];
+        static const unsigned cap[2] = { SCR_TEXT, SCR_TEXT };
+        uint16_t a, b, p;
+        if (len < 7u) break;
+        a = (uint16_t)(body[0] | (body[1] << 7)); b = (uint16_t)(body[2] | (body[3] << 7));
+        p = (uint16_t)(body[4] | (body[5] << 7));
+        if (!split_text(s, f, cap, 2, body + 7, end)) break;
+        if (s->scope_a != a || s->scope_b != b || s->scope_pos != p ||
+            s->scope_flags != (body[6] & 1u) || strcmp(s->scope_info[0], f[0]) ||
+            strcmp(s->scope_info[1], f[1])) {
+            s->scope_a = a; s->scope_b = b; s->scope_pos = p; s->scope_flags = (uint8_t)(body[6] & 1u);
+            memcpy(s->scope_info[0], f[0], strlen(f[0]) + 1u);
+            memcpy(s->scope_info[1], f[1], strlen(f[1]) + 1u);
+            s->dirty = true;
+        }
+        s->rx_msgs++;
+        return true;
+    }
+
+    case SCR_SX_GRAINS: {
+        unsigned i;
+        if (len > SCR_GRAINS) break;
+        if (s->n_grain != len) { s->n_grain = (uint8_t)len; s->dirty = true; }
+        for (i = 0; i < len; i++)
+            if (s->grain[i] != body[i]) { s->grain[i] = body[i]; s->dirty = true; }
         s->rx_msgs++;
         return true;
     }

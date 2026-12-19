@@ -11,6 +11,10 @@
  *             text and a level bar.  For effect / mixer values.
  *   BROWSER : a title and up to SCR_LINES lines, one of them highlighted.
  *
+ * Fourth view (v10), SCOPE (10 mode with 3): 1A chunk v0..v31 = waveform peaks
+ * (10 chunks of 32 = 320 columns), 1B = window / position / two info lines,
+ * 1C = grain positions.
+ *
  * SysEx  F0 7D <cmd> ... F7  (all data bytes are 7-bit; text is ASCII
  * 0x20..0x7E, longer text is truncated):
  *   10 mode                         mode: 0 PARAMS, 1 BROWSER
@@ -45,7 +49,10 @@
 #define SCR_LABEL 8
 #define SCR_VALUE 8
 
-enum { SCR_MODE_PARAMS = 0, SCR_MODE_BROWSER = 1, SCR_MODE_CELLS = 2 };
+enum { SCR_MODE_PARAMS = 0, SCR_MODE_BROWSER = 1, SCR_MODE_CELLS = 2, SCR_MODE_SCOPE = 3 };
+#define SCR_SCOPE_COLS 320                /* waveform columns (1 px each = the full 320 px width) */
+#define SCR_SCOPE_CHUNK 32                /* values per SCOPE data message                          */
+#define SCR_GRAINS 12
 #define SCR_BAND_TEXT 12
 #define SCR_CELL_ROWS 8
 #define SCR_CELL_COLS 16
@@ -69,6 +76,9 @@ enum {
     SCR_SX_GRID = 0x17,
     SCR_SX_CELL = 0x18,
     SCR_SX_ROW  = 0x19,   /* row header: row colour flags vol name\0 */
+    SCR_SX_SCOPE = 0x1A,  /* waveform data: chunk(0..9) then 32 values 0..127 (peak per column) */
+    SCR_SX_SCOPEMETA = 0x1B, /* window a(2) b(2) pos(2) flags (14-bit LSB first), then info1 00 info2 */
+    SCR_SX_GRAINS = 0x1C, /* up to 12 grain positions 0..127 (127 = none is not used: just send fewer) */
 };
 
 typedef struct {
@@ -92,6 +102,13 @@ typedef struct {
      * mode matrix): wider cells are too small for text and this saves 1.2 KB. */
     char cell_label[SCR_LBL_ROWS][SCR_LBL_COLS][SCR_CELL_LABEL + 1];
     char cell_sub[SCR_LBL_ROWS][SCR_LBL_COLS][SCR_CELL_SUB + 1];
+    /* Fourth view (v10), SCOPE: waveform of the granular source with the scan
+     * window, the scan position and the grains alive (title = line above). */
+    uint8_t scope[SCR_SCOPE_COLS];
+    uint16_t scope_a, scope_b, scope_pos; /* 0..16383 of the full width      */
+    uint8_t scope_flags;                 /* bit0 = show the position marker  */
+    char scope_info[2][SCR_TEXT + 1];
+    uint8_t grain[SCR_GRAINS], n_grain;
     bool dirty;                          /* needs a redraw                 */
     uint32_t rx_msgs, rx_bad, truncated;
 } scr_state_t;
