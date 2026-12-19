@@ -270,6 +270,25 @@ static void draw_popup(ui_dl_t *dl, const ui_theme_t *t, const scr_state_t *sc)
     }
 }
 
+/* v17 generic canvas: draws the host's primitives; roles map to the theme (0 ink, 1 grey, 2 paper, 3 onInk). */
+static void draw_canvas(ui_dl_t *dl, const ui_theme_t *t, const scr_state_t *sc)
+{
+    static const ui_role_t roles[4] = { UI_ROLE_INK, UI_ROLE_GREY, UI_ROLE_PAPER, UI_ROLE_ON_INK };
+    static const uint8_t fonts[6] = { UI_FONT_BT_8, UI_FONT_BT_9, UI_FONT_BT_11, UI_FONT_BT_13, UI_FONT_BT_18, UI_FONT_BT_22 };
+    for (unsigned i = 0; i < sc->cv_nl; i++) {
+        const scr_cv_op_t *o = &sc->cv_live[i];
+        uint32_t c = o->col == 0 ? t->ink : o->col == 1 ? t->grey : o->col == 2 ? t->paper : t->onInk;
+        if (o->type == SCR_CV_RECT) {
+            if (o->w == 0 || o->h == 0) continue;
+            if (o->fill) gfx_rect(dl, o->x, o->y, o->x + o->w, o->y + o->h, c, roles[o->col]);
+            else frame_rect(dl, o->x, o->y, o->x + o->w - 1, o->y + o->h - 1, 1, c, roles[o->col]);
+        } else if (o->w) {
+            gfx_text_box(dl, o->x, o->y, o->w, 24, o->align == 1 ? UI_ALIGN_CENTER : o->align == 2 ? UI_ALIGN_RIGHT : UI_ALIGN_LEFT,
+                         fonts[o->font], c, o->txt, roles[o->col]);
+        } else gfx_text(dl, o->x, o->y, fonts[o->font], c, o->txt, roles[o->col]);
+    }
+}
+
 static void draw_screen(int usb_ok)
 {
     const ui_theme_t *t = ui_theme_bigtype();
@@ -281,9 +300,11 @@ static void draw_screen(int usb_ok)
     if (sc->mode == SCR_MODE_CELLS) {
         draw_cells(dl, t, sc, usb_ok);
         draw_popup(dl, t, sc);
+        draw_canvas(dl, t, sc);
         ui_backend_hal_render(dl);
         return;
     }
+    if (sc->mode == SCR_MODE_CANVAS) { draw_canvas(dl, t, sc); ui_backend_hal_render(dl); return; }
     gfx_rect(dl, 0, TITLE_H - 1, UI_SCREEN_W, TITLE_H - 1, t->ink, UI_ROLE_INK);
     gfx_text(dl, 6, 4, UI_FONT_BT_13, t->ink,
              sc->title[0] ? sc->title : "USB CONTROLLER", UI_ROLE_INK);
@@ -294,6 +315,7 @@ static void draw_screen(int usb_ok)
     else if (sc->mode == SCR_MODE_SCOPE) draw_scope(dl, t, sc);
     else draw_params(dl, t, sc);
     draw_popup(dl, t, sc);
+    draw_canvas(dl, t, sc);
     ui_backend_hal_render(dl);
 }
 

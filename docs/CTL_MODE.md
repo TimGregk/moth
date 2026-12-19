@@ -88,6 +88,10 @@ text is truncated.  `14` clears everything.
 | 1D | `name 00 value` | SCOPE "knob tip": name and value drawn bottom-right without leaving the view; empty name hides it (v14) |
 | 1E | `col0 .. col7` | CELLS playhead (v15): the "now" column (0..15, 127 = none) of every row in ONE message, drawn on top of the cell flags.  Use it instead of the per-cell "now" flag: moving a playhead then costs one message instead of two per row, so all rows move together |
 | 1F | `sel title 00 line0 00 line1 …` | Popup (v16): a centred box over any view. `sel` = highlighted line (127 = none), `title` ≤ 20 chars, up to 6 lines of ≤ 20 chars. An empty title (or `1F 7F` alone) hides it. Resend to update; the host owns the timeout |
+| 30 | – | Canvas (v17): begin a new frame (shadow list emptied) |
+| 31 | `x(2) y(2) w(2) h(2) col fill` | Canvas rect. Numbers are 14-bit (hi, lo). `col` 0 ink, 1 grey, 2 paper, 3 on-ink. `fill` 0 = 1 px outline |
+| 32 | `x(2) y(2) w(2) font col align text` | Canvas text (<= 24 chars). `font` 0..5 (8, 9, 11, 13, 18, 22 px), `align` 0 left / 1 centre / 2 right, `w` 0 = unboxed |
+| 33 | – | Canvas commit: the shadow list becomes the visible frame (an empty frame hides it). Drawn as an overlay on top of any view; view mode 4 = canvas only. Up to 96 primitives per frame |
 
 SCOPE is drawn in the style of the Torso S-4: the waveform is light inside the
 window and dark outside it, and the window edges, the position and the grains

@@ -56,7 +56,7 @@ bool scr_handle_sysex(scr_state_t *s, const uint8_t *d, unsigned n)
 
     switch (d[2]) {
     case SCR_SX_MODE:
-        if (len != 1u || body[0] > 3u) break;
+        if (len != 1u || body[0] > 4u) break;
         if (s->mode != body[0]) { s->mode = body[0]; s->dirty = true; }
         s->rx_msgs++;
         return true;
@@ -252,6 +252,32 @@ bool scr_handle_sysex(scr_state_t *s, const uint8_t *d, unsigned n)
         s->rx_msgs++;
         return true;
     }
+
+    case SCR_SX_CV_BEGIN:
+        s->cv_ns = 0u; s->rx_msgs++; return true;
+
+    case SCR_SX_CV_RECT: {
+        scr_cv_op_t *o;
+        if (len != 10u || s->cv_ns >= SCR_CV_OPS || body[8] > 3u) break;
+        o = &s->cv_shadow[s->cv_ns++];
+        o->type = SCR_CV_RECT; o->x = (uint16_t)(body[0] << 7 | body[1]); o->y = (uint16_t)(body[2] << 7 | body[3]);
+        o->w = (uint16_t)(body[4] << 7 | body[5]); o->h = (uint16_t)(body[6] << 7 | body[7]);
+        o->col = body[8]; o->fill = body[9] ? 1u : 0u; s->rx_msgs++; return true;
+    }
+
+    case SCR_SX_CV_TEXT: {
+        scr_cv_op_t *o;
+        unsigned tl;
+        if (len < 10u || s->cv_ns >= SCR_CV_OPS || body[6] > 5u || body[7] > 3u || body[8] > 2u) break;
+        tl = len - 9u; if (tl > SCR_CV_TEXT) tl = SCR_CV_TEXT;
+        o = &s->cv_shadow[s->cv_ns++];
+        o->type = SCR_CV_TEXT_OP; o->x = (uint16_t)(body[0] << 7 | body[1]); o->y = (uint16_t)(body[2] << 7 | body[3]);
+        o->w = (uint16_t)(body[4] << 7 | body[5]); o->font = body[6]; o->col = body[7]; o->align = body[8];
+        memcpy(o->txt, body + 9, tl); o->txt[tl] = 0; s->rx_msgs++; return true;
+    }
+
+    case SCR_SX_CV_COMMIT:
+        memcpy(s->cv_live, s->cv_shadow, sizeof(scr_cv_op_t) * s->cv_ns); s->cv_nl = s->cv_ns; s->dirty = true; s->rx_msgs++; return true;
 
     case SCR_SX_POPUP: {                         /* sel title 00 line0 00 line1 ... */
         char f[1 + SCR_POP_LINES][SCR_TEXT + 1];
