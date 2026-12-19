@@ -123,6 +123,7 @@ static void draw_cells(ui_dl_t *dl, const ui_theme_t *t, const scr_state_t *sc, 
 
     gfx_rect(dl, 0, BAND_H - 1, UI_SCREEN_W, BAND_H - 1, t->ink, UI_ROLE_INK);
     gfx_text(dl, 6, 2, UI_FONT_BT_9, t->grey, sc->crumb, UI_ROLE_GREY);
+    gfx_text_box(dl, 200, 2, 104, 10, UI_ALIGN_RIGHT, UI_FONT_BT_9, t->grey, CTL_FW_VERSION, UI_ROLE_GREY);
     gfx_text(dl, 6, 13, UI_FONT_BT_13, t->ink, sc->bmain, UI_ROLE_INK);
     gfx_text_box(dl, 150, 13, 150, 16, UI_ALIGN_RIGHT, UI_FONT_BT_11, t->grey,
                  sc->bright, UI_ROLE_GREY);
@@ -261,7 +262,8 @@ static void draw_screen(int usb_ok)
     }
     gfx_rect(dl, 0, TITLE_H - 1, UI_SCREEN_W, TITLE_H - 1, t->ink, UI_ROLE_INK);
     gfx_text(dl, 6, 4, UI_FONT_BT_13, t->ink,
-             sc->title[0] ? sc->title : "USB CONTROLLER v5", UI_ROLE_INK);
+             sc->title[0] ? sc->title : "USB CONTROLLER", UI_ROLE_INK);
+    gfx_text_box(dl, 200, 7, 98, 10, UI_ALIGN_RIGHT, UI_FONT_BT_9, t->grey, CTL_FW_VERSION, UI_ROLE_GREY);
     if (usb_ok) gfx_rect(dl, 304, 8, 312, 16, t->ink, UI_ROLE_INK);
     else gfx_rect(dl, 304, 8, 312, 16, t->grey, UI_ROLE_GREY);
     if (sc->mode == SCR_MODE_BROWSER) draw_browser(dl, t, sc);
