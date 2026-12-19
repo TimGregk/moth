@@ -192,6 +192,7 @@ rt/              real-time command queue, resolution and telemetry
 ui/              display lists, Big Type renderer, fonts, theme
 apps/composer/   the Play application (see apps/composer/README.md)
 docs/            user manual (MANUAL.md, MANUAL.html, simulator screenshots)
+                 and CTL_MODE.md (USB controller mode, fork only)
 host/            PC tools: renderer, engine benchmark
 tests/           host tests, golden files and render scripts
 tools/           generators, release gates, profilers, simulator walks, moth_mcp.py
@@ -212,6 +213,40 @@ build:
 ```
 -Wall -Wextra -Werror -Wdouble-promotion -fsingle-precision-constant
 ```
+
+## Fork notes: USB controller mode (this fork only)
+
+This fork ([TimGregk/moth](https://github.com/TimGregk/moth)) adds an
+optional **USB controller mode** on top of upstream Moth v0.5.5, so the Play
+can act as a MIDI controller with a host-driven screen and LEDs (used with
+the CityLoops drum machine).  Nothing in normal Moth operation changes: the
+mode is off unless you enter it, and the sequencer and project state are left
+untouched.  Full protocol and details: [docs/CTL_MODE.md](docs/CTL_MODE.md)
+(written in French).
+
+- **Enter / leave**: SETTINGS > MIDI page, "CTRL USB" dial (push the encoder),
+  or SysEx `F0 7D 21 F7` from the host.  Leave with a 3 s encoder hold or
+  SysEx `F0 7D 20 F7`.  "CTL BOOT" starts the Play in this mode (it creates or
+  removes `CTLBOOT.FLG` at the SD card root).
+- **Controller protocol**: pads send notes on channels 1 and 2, the 12 buttons
+  send notes 0..11 on channel 3, the knobs send relative CC 16..30 and the
+  encoder sends CC 15.  The host drives the pad LEDs (notes and SysEx 01-05).
+- **Host-driven screen** (SysEx `F0 7D <cmd> ... F7`): four views selected by
+  `10 <mode>`: PARAMS (0), BROWSER (1), CELLS grid up to 8x16 with banner,
+  footer and per-row track headers (2), and SCOPE (3).  SCOPE shows a 320-column
+  waveform with the scan window, the scan position and live grains, for a
+  granular SCAN display.  `06 <pct>` sets the backlight (10..100 %, not saved).
+- **Build**: `.github/workflows/board-image.yml` builds the firmware image
+  (`.ppf`) on GitHub Actions.  It runs on every push to `main` and can be
+  started by hand with **Run workflow** on any branch.
+- **Synced with upstream** `cliffordmanasseh/moth` at `2f3a404` (documentation
+  changes only since v0.5.5 code); the `sdk/` submodule is unchanged.
+
+Changes from this fork, by file: new `apps/composer/core/ctl_mode.[ch]`,
+`ctl_core.[ch]` and `ctl_screen.[ch]`; small edits to `core/main.c`,
+`core/app_input.c`, `apps/composer/Makefile`, `pages/ui_settings.h`,
+`pages/ui_settings_pages.c` and `tests/test_settings_pages.c`; new
+`docs/CTL_MODE.md` and `.github/workflows/board-image.yml`.
 
 ## Contributing
 
