@@ -1,4 +1,4 @@
-# Moth — TimGregk fork (USB controller mode)
+# Moth — Fork (USB controller mode)
 
 This is a fork of **[Moth](https://github.com/cliffordmanasseh/moth)** by
 [@cliffordmanasseh](https://github.com/cliffordmanasseh), an open-source
@@ -30,7 +30,7 @@ operation changes: the mode is off unless you enter it, and the project,
 settings and sequencer state of Moth are left untouched.
 
 *Why it exists:* it was written to use the Play with a self-made drum
-machine / mini DAW (not public) next to an Akai Fire.  That is the only
+machine / mini DAW (not public).  That is the only
 reason the SCOPE view (a waveform with a window and grains) and the CELLS
 view exist; they are generic and usable for a sampler, a loop editor, a
 step grid, and so on.
