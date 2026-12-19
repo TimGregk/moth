@@ -55,7 +55,7 @@ enum { SCR_MODE_PARAMS = 0, SCR_MODE_BROWSER = 1, SCR_MODE_CELLS = 2, SCR_MODE_S
 #define SCR_CV_OPS 96
 #define SCR_CV_TEXT 24
 enum { SCR_CV_RECT = 1, SCR_CV_TEXT_OP = 2 };
-typedef struct { uint8_t type, col, fill, font, align; uint16_t x, y, w, h; char txt[SCR_CV_TEXT + 1]; } scr_cv_op_t;
+typedef struct { uint8_t type, col, font, align; uint16_t x, y, w, h; char txt[SCR_CV_TEXT + 1]; } scr_cv_op_t;
 #define SCR_SCOPE_COLS 320                /* waveform columns (1 px each = the full 320 px width) */
 #define SCR_SCOPE_CHUNK 32                /* values per SCOPE data message                          */
 #define SCR_GRAINS 12
@@ -88,8 +88,8 @@ enum {
     SCR_SX_NOW = 0x1E,    /* v15: playhead of every CELLS row in ONE message: col0..col7 (0..15, 127 = none) */
     /* 0x1F was the v16 popup: superseded by the v17 canvas (30..33) to save flash */
     SCR_SX_CV_BEGIN = 0x30,  /* v17 canvas: start a new frame (shadow list emptied) */
-    SCR_SX_CV_RECT = 0x31,   /* x(2) y(2) w(2) h(2) col fill  -- col 0 ink,1 grey,2 paper,3 onInk; fill 0 = 1px outline */
-    SCR_SX_CV_TEXT = 0x32,   /* x(2) y(2) w(2) font(0..5) col align(0 L,1 C,2 R) text  -- w 0 = no box */
+    SCR_SX_CV_RECT = 0x31,   /* x(2) y(2) w(2) h(2) col  -- filled; col 0 ink,1 grey,2 paper,3 onInk */
+    SCR_SX_CV_TEXT = 0x32,   /* x(2) y(2) w(2) font(0..5) col align(0 L,1 C,2 R) text  -- w = box width */
     SCR_SX_CV_COMMIT = 0x33, /* shown frame := shadow list (empty frame = hidden). Overlay on any view; mode 4 = canvas only */
     SCR_SX_GRAINS = 0x1C, /* up to 12 grain positions 0..127 (127 = none is not used: just send fewer) */
 };

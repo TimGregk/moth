@@ -257,11 +257,11 @@ bool scr_handle_sysex(scr_state_t *s, const uint8_t *d, unsigned n)
 
     case SCR_SX_CV_RECT: {
         scr_cv_op_t *o;
-        if (len != 10u || s->cv_ns >= SCR_CV_OPS || body[8] > 3u) break;
+        if (len != 9u || s->cv_ns >= SCR_CV_OPS || body[8] > 3u) break;
         o = &s->cv_shadow[s->cv_ns++];
         o->type = SCR_CV_RECT; o->x = (uint16_t)(body[0] << 7 | body[1]); o->y = (uint16_t)(body[2] << 7 | body[3]);
         o->w = (uint16_t)(body[4] << 7 | body[5]); o->h = (uint16_t)(body[6] << 7 | body[7]);
-        o->col = body[8]; o->fill = body[9] ? 1u : 0u; s->rx_msgs++; return true;
+        o->col = body[8]; s->rx_msgs++; return true;
     }
 
     case SCR_SX_CV_TEXT: {

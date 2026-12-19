@@ -262,12 +262,9 @@ static void draw_canvas(ui_dl_t *dl, const ui_theme_t *t, const scr_state_t *sc)
         const scr_cv_op_t *o = &sc->cv_live[i];
         const uint32_t c = cols[o->col];
         const ui_role_t r = roles[o->col];
-        if (o->type == SCR_CV_RECT) {
-            if (o->fill) gfx_rect(dl, o->x, o->y, o->x + o->w, o->y + o->h, c, r);
-            else frame_rect(dl, o->x, o->y, o->x + o->w - 1, o->y + o->h - 1, 1, c, r);
-        } else if (o->w) gfx_text_box(dl, o->x, o->y, o->w, 24, (o->align == 1) ? UI_ALIGN_CENTER : o->align ? UI_ALIGN_RIGHT : UI_ALIGN_LEFT,
-                                      UI_FONT_BT_8 + o->font, c, o->txt, r);
-        else gfx_text(dl, o->x, o->y, UI_FONT_BT_8 + o->font, c, o->txt, r);
+        if (o->type == SCR_CV_RECT) gfx_rect(dl, o->x, o->y, o->x + o->w, o->y + o->h, c, r);
+        else gfx_text_box(dl, o->x, o->y, o->w, 24, (o->align == 1) ? UI_ALIGN_CENTER : o->align ? UI_ALIGN_RIGHT : UI_ALIGN_LEFT,
+                          UI_FONT_BT_8 + o->font, c, o->txt, r);
     }
 }
 
