@@ -6,6 +6,7 @@ void scr_init(scr_state_t *s)
 {
     memset(s, 0, sizeof *s);
     s->mode = SCR_MODE_PARAMS;
+    memset(s->now_col, 0xFF, sizeof s->now_col);
     s->dirty = true;
 }
 
@@ -237,6 +238,16 @@ bool scr_handle_sysex(scr_state_t *s, const uint8_t *d, unsigned n)
             memcpy(s->tip[1], f[1], strlen(f[1]) + 1u);
             s->dirty = true;
         }
+        s->rx_msgs++;
+        return true;
+    }
+
+    case SCR_SX_NOW: {
+        uint8_t nc[SCR_CELL_ROWS];
+        if (len > SCR_CELL_ROWS) break;
+        memset(nc, 0xFF, sizeof nc);
+        for (unsigned i = 0; i < len; i++) nc[i] = (body[i] < SCR_CELL_COLS) ? body[i] : 0xFFu;
+        if (memcmp(nc, s->now_col, sizeof nc) != 0) { memcpy(s->now_col, nc, sizeof nc); s->dirty = true; }
         s->rx_msgs++;
         return true;
     }

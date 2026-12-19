@@ -68,9 +68,10 @@ Four views, selected by `10 <mode>`:
 - **Knob tip (v14)**: SysEx `1D name 00 value` draws the name and value of the
   knob being touched at the bottom right of the SCOPE view, without leaving
   the view.
+- **Playhead (v15)**: SysEx `1E` carries the playhead column of every CELLS row in a single message, so all tracks move together.
 - `06 <pct>` sets the screen backlight (10..100 %, not saved).
 - The firmware revision (`CTL_FW_VERSION` in `ctl_mode.h`, currently
-  `FW v14`) is shown at the top right of every controller view.
+  `FW v15`) is shown at the top right of every controller view.
 
 ### Changes by file
 - New: `apps/composer/core/ctl_mode.[ch]` (mode, touch polling, drawing),

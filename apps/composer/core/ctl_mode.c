@@ -148,7 +148,7 @@ static void draw_cells(ui_dl_t *dl, const ui_theme_t *t, const scr_state_t *sc, 
                 int cf = sc->cell_flag[r][k], on = (cf & SCR_CELL_FILL) != 0;
                 if (on) gfx_rect(dl, x0, y0 + 1, x1, y1 - 1, rgb, UI_ROLE_TRACK);
                 else gfx_rect(dl, x0, y0 + 1, x1, y1 - 1, t->faint, UI_ROLE_FAINT);
-                if (cf & SCR_CELL_NOW) frame_rect(dl, x0 - 1, y0, x1 + 1, y1, 1, t->ink, UI_ROLE_INK);
+                if ((cf & SCR_CELL_NOW) || sc->now_col[r] == k) frame_rect(dl, x0 - 1, y0, x1 + 1, y1, 1, t->ink, UI_ROLE_INK);
             }
             if (mute) gfx_text(dl, 228, y0 + 2, UI_FONT_BT_11, t->red, "M", UI_ROLE_NOW);
             else if (fl & SCR_ROW_SOLO) gfx_text(dl, 228, y0 + 2, UI_FONT_BT_11, t->ink, "S", UI_ROLE_INK);
@@ -184,7 +184,7 @@ static void draw_cells(ui_dl_t *dl, const ui_theme_t *t, const scr_state_t *sc, 
                              fill ? UI_ROLE_ON_INK : UI_ROLE_GREY);
             }
             if (fl & SCR_CELL_SEL) frame_rect(dl, x0 - 1, y0 - 1, x1 + 1, y1 + 1, 2, t->ink, UI_ROLE_INK);
-            if (fl & SCR_CELL_NOW) frame_rect(dl, x0, y0, x1, y1, 2, t->ink, UI_ROLE_INK);
+            if ((fl & SCR_CELL_NOW) || sc->now_col[r] == k) frame_rect(dl, x0, y0, x1, y1, 2, t->ink, UI_ROLE_INK);
         }
     if (!sc->rows_hdr && cols > 5 && rows <= 4) {   /* free text lines under a short grid */
         int yl = BAND_H + 8 + rows * chh;

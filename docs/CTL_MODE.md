@@ -86,6 +86,7 @@ text is truncated.  `14` clears everything.
 | 1B | `a_lo a_hi b_lo b_hi p_lo p_hi flags info1 00 info2` | SCOPE window start/end and position, 14-bit LSB first (full width = 16383); flags bit0 shows the position; two info lines |
 | 1C | `g0..gN` (N <= 12) | SCOPE grain positions 0..127 |
 | 1D | `name 00 value` | SCOPE "knob tip": name and value drawn bottom-right without leaving the view; empty name hides it (v14) |
+| 1E | `col0 .. col7` | CELLS playhead (v15): the "now" column (0..15, 127 = none) of every row in ONE message, drawn on top of the cell flags.  Use it instead of the per-cell "now" flag: moving a playhead then costs one message instead of two per row, so all rows move together |
 
 SCOPE is drawn in the style of the Torso S-4: the waveform is light inside the
 window and dark outside it, and the window edges, the position and the grains
@@ -95,7 +96,7 @@ region and a cursor" display: a sampler, a granular engine, a loop editor.
 
 ## Firmware revision on screen
 Every controller view shows the firmware revision (`CTL_FW_VERSION` in
-`ctl_mode.h`, currently `FW v14`) in grey at the top right of the header, so
+`ctl_mode.h`, currently `FW v15`) in grey at the top right of the header, so
 you can tell which build is flashed.  It is bumped with every patch.
 
 ## Files
