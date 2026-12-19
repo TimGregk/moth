@@ -257,18 +257,17 @@ static void draw_scope(ui_dl_t *dl, const ui_theme_t *t, const scr_state_t *sc)
 static void draw_canvas(ui_dl_t *dl, const ui_theme_t *t, const scr_state_t *sc)
 {
     static const ui_role_t roles[4] = { UI_ROLE_INK, UI_ROLE_GREY, UI_ROLE_PAPER, UI_ROLE_ON_INK };
-    static const uint8_t fonts[6] = { UI_FONT_BT_8, UI_FONT_BT_9, UI_FONT_BT_11, UI_FONT_BT_13, UI_FONT_BT_18, UI_FONT_BT_22 };
+    const uint32_t cols[4] = { t->ink, t->grey, t->paper, t->onInk };
     for (unsigned i = 0; i < sc->cv_nl; i++) {
         const scr_cv_op_t *o = &sc->cv_live[i];
-        uint32_t c = o->col == 0 ? t->ink : o->col == 1 ? t->grey : o->col == 2 ? t->paper : t->onInk;
+        const uint32_t c = cols[o->col];
+        const ui_role_t r = roles[o->col];
         if (o->type == SCR_CV_RECT) {
-            if (o->w == 0 || o->h == 0) continue;
-            if (o->fill) gfx_rect(dl, o->x, o->y, o->x + o->w, o->y + o->h, c, roles[o->col]);
-            else frame_rect(dl, o->x, o->y, o->x + o->w - 1, o->y + o->h - 1, 1, c, roles[o->col]);
-        } else if (o->w) {
-            gfx_text_box(dl, o->x, o->y, o->w, 24, o->align == 1 ? UI_ALIGN_CENTER : o->align == 2 ? UI_ALIGN_RIGHT : UI_ALIGN_LEFT,
-                         fonts[o->font], c, o->txt, roles[o->col]);
-        } else gfx_text(dl, o->x, o->y, fonts[o->font], c, o->txt, roles[o->col]);
+            if (o->fill) gfx_rect(dl, o->x, o->y, o->x + o->w, o->y + o->h, c, r);
+            else frame_rect(dl, o->x, o->y, o->x + o->w - 1, o->y + o->h - 1, 1, c, r);
+        } else if (o->w) gfx_text_box(dl, o->x, o->y, o->w, 24, (o->align == 1) ? UI_ALIGN_CENTER : o->align ? UI_ALIGN_RIGHT : UI_ALIGN_LEFT,
+                                      UI_FONT_BT_8 + o->font, c, o->txt, r);
+        else gfx_text(dl, o->x, o->y, UI_FONT_BT_8 + o->font, c, o->txt, r);
     }
 }
 
@@ -286,7 +285,6 @@ static void draw_screen(int usb_ok)
         ui_backend_hal_render(dl);
         return;
     }
-    if (sc->mode == SCR_MODE_CANVAS) { draw_canvas(dl, t, sc); ui_backend_hal_render(dl); return; }
     gfx_rect(dl, 0, TITLE_H - 1, UI_SCREEN_W, TITLE_H - 1, t->ink, UI_ROLE_INK);
     gfx_text(dl, 6, 4, UI_FONT_BT_13, t->ink,
              sc->title[0] ? sc->title : "USB CONTROLLER", UI_ROLE_INK);

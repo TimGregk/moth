@@ -90,7 +90,7 @@ text is truncated.  `14` clears everything.
 | 30 | – | Canvas (v17): begin a new frame (shadow list emptied) |
 | 31 | `x(2) y(2) w(2) h(2) col fill` | Canvas rect. Numbers are 14-bit (hi, lo). `col` 0 ink, 1 grey, 2 paper, 3 on-ink. `fill` 0 = 1 px outline |
 | 32 | `x(2) y(2) w(2) font col align text` | Canvas text (<= 24 chars). `font` 0..5 (8, 9, 11, 13, 18, 22 px), `align` 0 left / 1 centre / 2 right, `w` 0 = unboxed |
-| 33 | – | Canvas commit: the shadow list becomes the visible frame (an empty frame hides it). Drawn as an overlay on top of any view; view mode 4 = canvas only. Up to 96 primitives per frame |
+| 33 | – | Canvas commit: the shadow list becomes the visible frame (an empty frame hides it). Drawn as an overlay on top of any view (send a full-screen paper rect for a canvas-only screen). Up to 96 primitives per frame |
 
 SCOPE is drawn in the style of the Torso S-4: the waveform is light inside the
 window and dark outside it, and the window edges, the position and the grains

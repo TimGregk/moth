@@ -55,7 +55,7 @@ bool scr_handle_sysex(scr_state_t *s, const uint8_t *d, unsigned n)
 
     switch (d[2]) {
     case SCR_SX_MODE:
-        if (len != 1u || body[0] > 4u) break;
+        if (len != 1u || body[0] > 3u) break;
         if (s->mode != body[0]) { s->mode = body[0]; s->dirty = true; }
         s->rx_msgs++;
         return true;

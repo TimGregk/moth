@@ -49,7 +49,7 @@
 #define SCR_LABEL 8
 #define SCR_VALUE 8
 
-enum { SCR_MODE_PARAMS = 0, SCR_MODE_BROWSER = 1, SCR_MODE_CELLS = 2, SCR_MODE_SCOPE = 3, SCR_MODE_CANVAS = 4 };
+enum { SCR_MODE_PARAMS = 0, SCR_MODE_BROWSER = 1, SCR_MODE_CELLS = 2, SCR_MODE_SCOPE = 3 };
 
 /* v17 generic canvas: the host composes any screen from a few primitives (rect, text), no new firmware per widget. */
 #define SCR_CV_OPS 96
