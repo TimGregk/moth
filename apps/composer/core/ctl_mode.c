@@ -201,12 +201,18 @@ static void draw_cells(ui_dl_t *dl, const ui_theme_t *t, const scr_state_t *sc, 
                  sc->foot[2], UI_ROLE_GREY);
 }
 
-/* SCOPE view: the granular source (peak per column, 1 px per column = 320 columns),
- * the scan window drawn in ink with the rest greyed out, the scan position
- * (solid line with a clear gap + marker) and the grains alive (small boxes on the
- * centre line).  Two info lines below.  gfx_rect corners are x1/y1 EXCLUSIVE. */
+/* SCOPE view (S-4 style): waveform = one 1-px column per sample column, bright inside the scan window and
+ * dark outside it; the window edges, the scan position and the grains are HAIRLINES (gfx_strip with a
+ * sub-pixel width: on the EVE a rect is inflated by the line width, so rects cannot be thin).  Two info
+ * lines below.  gfx_rect corners are x1/y1 EXCLUSIVE in the soft renderer. */
 #define SCOPE_Y0 30
 #define SCOPE_Y1 190
+#define HAIR 11                      /* 1/16 px: about one pixel once antialiased */
+static void hline_v(ui_dl_t *dl, int x, int y0, int y1, int w, uint32_t rgb, ui_role_t role)
+{
+    int xy[4] = { x, y0, x, y1 };
+    gfx_strip(dl, xy, 2, w, rgb, role);
+}
 static void draw_scope(ui_dl_t *dl, const ui_theme_t *t, const scr_state_t *sc)
 {
     const int mid = (SCOPE_Y0 + SCOPE_Y1) / 2, half = (SCOPE_Y1 - SCOPE_Y0) / 2 - 4;
@@ -214,35 +220,29 @@ static void draw_scope(ui_dl_t *dl, const ui_theme_t *t, const scr_state_t *sc)
     const int xb = (int)(((uint32_t)sc->scope_b * (UI_SCREEN_W - 2)) / 16383u);
     const int xp = (int)(((uint32_t)sc->scope_pos * (UI_SCREEN_W - 2)) / 16383u);
 
-    gfx_rect(dl, 0, mid, UI_SCREEN_W, mid + 1, t->faint, UI_ROLE_FAINT);      /* centre line */
     for (int i = 0; i < SCR_SCOPE_COLS; i++) {
         int h = (sc->scope[i] * half + 63) / 127;
         int in = (i >= xa && i <= xb);
         if (h < 1) h = 1;
-        gfx_rect(dl, i, mid - h, i + 1, mid + h + 1, in ? t->ink : t->grey,
-                 in ? UI_ROLE_INK : UI_ROLE_GREY);
+        gfx_rect(dl, i, mid - h, i + 1, mid + h + 1, in ? t->grey : t->faint,
+                 in ? UI_ROLE_GREY : UI_ROLE_FAINT);
     }
-    /* window edges: 2 px bars with a foot pointing inwards, top and bottom */
-    gfx_rect(dl, xa, SCOPE_Y0 - 3, xa + 2, SCOPE_Y1 + 3, t->ink, UI_ROLE_INK);
-    gfx_rect(dl, xa, SCOPE_Y0 - 3, xa + 9, SCOPE_Y0 - 1, t->ink, UI_ROLE_INK);
-    gfx_rect(dl, xa, SCOPE_Y1 + 1, xa + 9, SCOPE_Y1 + 3, t->ink, UI_ROLE_INK);
-    gfx_rect(dl, xb - 1, SCOPE_Y0 - 3, xb + 1, SCOPE_Y1 + 3, t->ink, UI_ROLE_INK);
-    gfx_rect(dl, xb - 8, SCOPE_Y0 - 3, xb + 1, SCOPE_Y0 - 1, t->ink, UI_ROLE_INK);
-    gfx_rect(dl, xb - 8, SCOPE_Y1 + 1, xb + 1, SCOPE_Y1 + 3, t->ink, UI_ROLE_INK);
-    /* scan position: clear gap, solid 2 px line, arrow marker under the wave */
-    if (sc->scope_flags & 1u) {
-        gfx_rect(dl, xp - 3, SCOPE_Y0, xp + 4, SCOPE_Y1 + 1, t->paper, UI_ROLE_PAPER);
-        gfx_rect(dl, xp, SCOPE_Y0, xp + 2, SCOPE_Y1 + 1, t->ink, UI_ROLE_INK);
-        gfx_rect(dl, xp - 5, SCOPE_Y1 + 4, xp + 7, SCOPE_Y1 + 6, t->ink, UI_ROLE_INK);
-        gfx_rect(dl, xp - 3, SCOPE_Y1 + 6, xp + 5, SCOPE_Y1 + 8, t->ink, UI_ROLE_INK);
-        gfx_rect(dl, xp - 1, SCOPE_Y1 + 8, xp + 3, SCOPE_Y1 + 10, t->ink, UI_ROLE_INK);
+    /* window edges: hairline + a short foot top and bottom pointing inwards */
+    hline_v(dl, xa, SCOPE_Y0 - 2, SCOPE_Y1 + 2, HAIR, t->ink, UI_ROLE_INK);
+    hline_v(dl, xb, SCOPE_Y0 - 2, SCOPE_Y1 + 2, HAIR, t->ink, UI_ROLE_INK);
+    {
+        int ya[4] = { xa, SCOPE_Y0 - 2, xa + 4, SCOPE_Y0 - 2 }, yb[4] = { xa, SCOPE_Y1 + 2, xa + 4, SCOPE_Y1 + 2 };
+        int za[4] = { xb, SCOPE_Y0 - 2, xb - 4, SCOPE_Y0 - 2 }, zb[4] = { xb, SCOPE_Y1 + 2, xb - 4, SCOPE_Y1 + 2 };
+        gfx_strip(dl, ya, 2, HAIR, t->ink, UI_ROLE_INK); gfx_strip(dl, yb, 2, HAIR, t->ink, UI_ROLE_INK);
+        gfx_strip(dl, za, 2, HAIR, t->ink, UI_ROLE_INK); gfx_strip(dl, zb, 2, HAIR, t->ink, UI_ROLE_INK);
     }
-    /* grains alive */
+    /* grains alive: thin vertical ticks on the centre line */
     for (int g = 0; g < sc->n_grain; g++) {
-        int gx = (sc->grain[g] * (UI_SCREEN_W - 6)) / 127;
-        gfx_rect(dl, gx, mid - 5, gx + 6, mid + 6, t->paper, UI_ROLE_PAPER);
-        gfx_rect(dl, gx + 1, mid - 4, gx + 5, mid + 5, t->ink, UI_ROLE_INK);
+        int gx = (sc->grain[g] * (UI_SCREEN_W - 2)) / 127;
+        hline_v(dl, gx, mid - 6, mid + 7, 9, t->ink, UI_ROLE_INK);
     }
+    /* scan position: one hairline over the whole height (drawn last, on top) */
+    if (sc->scope_flags & 1u) hline_v(dl, xp, SCOPE_Y0, SCOPE_Y1, HAIR, t->ink, UI_ROLE_INK);
     gfx_text(dl, 6, 204, UI_FONT_BT_11, t->ink, sc->scope_info[0], UI_ROLE_INK);
     gfx_text(dl, 6, 220, UI_FONT_BT_11, t->grey, sc->scope_info[1], UI_ROLE_GREY);
 }

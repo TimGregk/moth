@@ -57,8 +57,9 @@ Fourth screen view used by the host for the granular SCAN window.
 `10 03` selects it. `1A chunk v0..v31` sends the waveform peaks (10 chunks x 32 = 320 columns, one pixel each, chunk index 0..9, values 0..127),
 `1B a_lo a_hi b_lo b_hi p_lo p_hi flags info1 00 info2` sends the window start/end and the scan position
 (14-bit, LSB first, full width = 16383; flags bit0 shows the position marker) plus two info lines, and
-`1C g0..gN` (N <= 12) the positions (0..127) of the grains alive. The window is drawn in ink, the rest greyed,
-with bracket-shaped edges; the position is a solid line with a clear gap and a marker under the wave.
+`1C g0..gN` (N <= 12) the positions (0..127) of the grains alive. S-4 style (v13): the waveform is light grey inside the scan window and dark outside it; the window edges, the scan
+position and the grains are hairlines (sub-pixel `gfx_strip`, because an EVE rect is inflated by the line width and cannot be thin).
+The window edges have a short foot top and bottom, the grains are short ticks on the centre line.
 
 ## Firmware revision on screen (v12)
-Every controller view shows the firmware revision (`CTL_FW_VERSION` in `ctl_mode.h`, e.g. `FW v12`) in grey at the top right of the header, so you can tell which build is flashed. It is bumped with every patch (v11 = SCAN SysEx routing fix, v12 = this header).
+Every controller view shows the firmware revision (`CTL_FW_VERSION` in `ctl_mode.h`, e.g. `FW v12`) in grey at the top right of the header, so you can tell which build is flashed. It is bumped with every patch (v11 = SCAN SysEx routing fix, v12 = this header, v13 = S-4 style SCAN).
