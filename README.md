@@ -1,4 +1,4 @@
-# Moth — TimGregk fork (USB controller mode)
+# Moth —Fork (USB controller mode)
 
 This is a fork of **[Moth](https://github.com/cliffordmanasseh/moth)** by
 [@cliffordmanasseh](https://github.com/cliffordmanasseh), an open-source
