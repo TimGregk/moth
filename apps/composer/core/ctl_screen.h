@@ -59,8 +59,6 @@ typedef struct { uint8_t type, col, fill, font, align; uint16_t x, y, w, h; char
 #define SCR_SCOPE_COLS 320                /* waveform columns (1 px each = the full 320 px width) */
 #define SCR_SCOPE_CHUNK 32                /* values per SCOPE data message                          */
 #define SCR_GRAINS 12
-#define SCR_POP_LINES 6
-#define SCR_POP_TEXT 20
 #define SCR_BAND_TEXT 12
 #define SCR_CELL_ROWS 8
 #define SCR_CELL_COLS 16
@@ -88,7 +86,7 @@ enum {
     SCR_SX_SCOPEMETA = 0x1B, /* window a(2) b(2) pos(2) flags (14-bit LSB first), then info1 00 info2 */
     SCR_SX_TIP = 0x1D,    /* v14: knob tip drawn bottom-right on the SCOPE view: name 00 value (empty name = hidden) */
     SCR_SX_NOW = 0x1E,    /* v15: playhead of every CELLS row in ONE message: col0..col7 (0..15, 127 = none) */
-    SCR_SX_POPUP = 0x1F,  /* v16: popup over ANY view: sel title 00 line0 00 line1 ... (<= 6 lines, sel 0..5 or 127 = none); no title = hidden */
+    /* 0x1F was the v16 popup: superseded by the v17 canvas (30..33) to save flash */
     SCR_SX_CV_BEGIN = 0x30,  /* v17 canvas: start a new frame (shadow list emptied) */
     SCR_SX_CV_RECT = 0x31,   /* x(2) y(2) w(2) h(2) col fill  -- col 0 ink,1 grey,2 paper,3 onInk; fill 0 = 1px outline */
     SCR_SX_CV_TEXT = 0x32,   /* x(2) y(2) w(2) font(0..5) col align(0 L,1 C,2 R) text  -- w 0 = no box */
@@ -124,9 +122,6 @@ typedef struct {
     uint8_t scope_flags;                 /* bit0 = show the position marker  */
     char scope_info[2][SCR_TEXT + 1];
     uint8_t grain[SCR_GRAINS], n_grain;
-    char pop_title[SCR_POP_TEXT + 1];    /* v16: popup */
-    char pop_line[SCR_POP_LINES][SCR_POP_TEXT + 1];
-    uint8_t pop_n, pop_sel;
     scr_cv_op_t cv_shadow[SCR_CV_OPS], cv_live[SCR_CV_OPS];   /* v17 canvas */
     uint8_t cv_ns, cv_nl;
     uint8_t now_col[SCR_CELL_ROWS];      /* v15: playhead column per row, 0xFF = none */

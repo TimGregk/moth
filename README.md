@@ -69,7 +69,6 @@ Four views, selected by `10 <mode>`:
   knob being touched at the bottom right of the SCOPE view, without leaving
   the view.
 - **Playhead (v15)**: SysEx `1E` carries the playhead column of every CELLS row in a single message, so all tracks move together.
-- **Popup (v16)**: SysEx `1F` shows a centred title + up to 6 lines (one highlighted) over any view, for choosers and value feedback.
 - **Generic canvas (v17)**: SysEx `30`..`33` let the host compose any screen from rectangles and text, so new widgets (popups, choosers, value feedback) need no new firmware. See `docs/CTL_MODE.md`.
 - `06 <pct>` sets the screen backlight (10..100 %, not saved).
 - The firmware revision (`CTL_FW_VERSION` in `ctl_mode.h`, currently
