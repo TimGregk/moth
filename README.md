@@ -28,7 +28,7 @@ Projects and settings are saved on the SD card.
 
 ## Install a release
 
-> **Hardware compatibility:** **Polyend Play Rev 1** only (NXP MK66F18 ARM Cortex-M4F @ 180 MHz) — **not** Play Rev 2 (NXP i.MX RT) or Polyend Play+. The web flasher checks the chip first.
+> **Hardware compatibility:** **Polyend Play Rev 1** only (NXP MK66F18 ARM Cortex-M4F @ 180 MHz) — **not** Play Rev 2 (NXP i.MX RT) or Polyend Play+. The web flasher checks the chip first. For Play Rev 2 (i.MX RT) and Play+, see **[Fly](https://github.com/gramster/fly)**, an independent fork of Moth by [@gramster](https://github.com/gramster) targeting the i.MX RT boards.
 
 Prebuilt firmware images (`moth-v*_p0_0xb1000.ppf`), the 1-page Quick-Start PDF,
 the offline `MANUAL.html`, and `SHA256SUMS.txt` are published on
