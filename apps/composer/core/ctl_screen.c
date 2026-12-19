@@ -7,6 +7,7 @@ void scr_init(scr_state_t *s)
     memset(s, 0, sizeof *s);
     s->mode = SCR_MODE_PARAMS;
     memset(s->now_col, 0xFF, sizeof s->now_col);
+    s->pop_sel = 0xFFu;
     s->dirty = true;
 }
 
@@ -248,6 +249,28 @@ bool scr_handle_sysex(scr_state_t *s, const uint8_t *d, unsigned n)
         memset(nc, 0xFF, sizeof nc);
         for (unsigned i = 0; i < len; i++) nc[i] = (body[i] < SCR_CELL_COLS) ? body[i] : 0xFFu;
         if (memcmp(nc, s->now_col, sizeof nc) != 0) { memcpy(s->now_col, nc, sizeof nc); s->dirty = true; }
+        s->rx_msgs++;
+        return true;
+    }
+
+    case SCR_SX_POPUP: {                         /* sel title 00 line0 00 line1 ... */
+        char f[1 + SCR_POP_LINES][SCR_TEXT + 1];
+        static const unsigned cap[1 + SCR_POP_LINES] = { SCR_POP_TEXT, SCR_POP_TEXT, SCR_POP_TEXT, SCR_POP_TEXT,
+                                                         SCR_POP_TEXT, SCR_POP_TEXT, SCR_POP_TEXT };
+        unsigned nf = 1u;
+        if (len < 1u) break;
+        for (const uint8_t *q = body + 1; q < end; q++) if (*q == 0u) nf++;
+        if (nf > 1u + SCR_POP_LINES) break;
+        if (!split_text(s, f, cap, 1u + SCR_POP_LINES, body + 1, end)) break;
+        {
+            uint8_t n = (len > 1u && f[0][0]) ? (uint8_t)(nf - 1u) : 0u, sel = body[0] < n ? body[0] : 0xFFu;
+            if (!f[0][0] || len == 1u) { n = 0u; f[0][0] = 0; }
+            if (s->pop_n != n || s->pop_sel != sel || strcmp(s->pop_title, f[0])) s->dirty = true;
+            for (unsigned i = 0; i < SCR_POP_LINES; i++)
+                if (strcmp(s->pop_line[i], f[1 + i])) { memcpy(s->pop_line[i], f[1 + i], strlen(f[1 + i]) + 1u); s->dirty = true; }
+            memcpy(s->pop_title, f[0], strlen(f[0]) + 1u);
+            s->pop_n = n; s->pop_sel = sel;
+        }
         s->rx_msgs++;
         return true;
     }

@@ -175,7 +175,7 @@ static bool handle_sysex(ctl_state_t *s, const midi_msg_t *m)
     for (unsigned i = 2; i + 1u < n; i++)
         if (d[i] & 0x80u) { s->rx_bad_sysex++; return false; }
 
-    if (d[2] >= SCR_SX_MODE && d[2] <= SCR_SX_NOW) {
+    if (d[2] >= SCR_SX_MODE && d[2] <= SCR_SX_POPUP) {
         if (!scr_handle_sysex(&s->scr, d, n)) s->rx_bad_sysex++;
         return false;                       /* LED frame untouched */
     }

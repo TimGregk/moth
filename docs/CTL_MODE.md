@@ -87,6 +87,7 @@ text is truncated.  `14` clears everything.
 | 1C | `g0..gN` (N <= 12) | SCOPE grain positions 0..127 |
 | 1D | `name 00 value` | SCOPE "knob tip": name and value drawn bottom-right without leaving the view; empty name hides it (v14) |
 | 1E | `col0 .. col7` | CELLS playhead (v15): the "now" column (0..15, 127 = none) of every row in ONE message, drawn on top of the cell flags.  Use it instead of the per-cell "now" flag: moving a playhead then costs one message instead of two per row, so all rows move together |
+| 1F | `sel title 00 line0 00 line1 …` | Popup (v16): a centred box over any view. `sel` = highlighted line (127 = none), `title` ≤ 20 chars, up to 6 lines of ≤ 20 chars. An empty title (or `1F 7F` alone) hides it. Resend to update; the host owns the timeout |
 
 SCOPE is drawn in the style of the Torso S-4: the waveform is light inside the
 window and dark outside it, and the window edges, the position and the grains

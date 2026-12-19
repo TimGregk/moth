@@ -253,6 +253,23 @@ static void draw_scope(ui_dl_t *dl, const ui_theme_t *t, const scr_state_t *sc)
     gfx_text(dl, 6, 220, UI_FONT_BT_11, t->grey, sc->scope_info[1], UI_ROLE_GREY);
 }
 
+/* v16 popup: a centred box over any view (title, up to 6 lines, one highlighted) -- the common
+ * visual feedback for choices and value changes made from the host. */
+static void draw_popup(ui_dl_t *dl, const ui_theme_t *t, const scr_state_t *sc)
+{
+    if (!sc->pop_n || !sc->pop_title[0]) return;
+    const int n = sc->pop_n, h = 28 + 22 * n, x0 = 40, x1 = 279, y0 = (UI_SCREEN_H - h) / 2, y1 = y0 + h - 1;
+    gfx_rect(dl, x0, y0, x1 + 1, y1 + 1, t->paper, UI_ROLE_PAPER);
+    frame_rect(dl, x0, y0, x1, y1, 2, t->ink, UI_ROLE_INK);
+    gfx_text_box(dl, x0 + 8, y0 + 6, x1 - x0 - 16, 14, UI_ALIGN_LEFT, UI_FONT_BT_11, t->grey, sc->pop_title, UI_ROLE_GREY);
+    for (int i = 0; i < n; i++) {
+        int ly = y0 + 24 + i * 22, sel = (i == sc->pop_sel);
+        if (sel) gfx_rect(dl, x0 + 6, ly, x1 - 5, ly + 19, t->ink, UI_ROLE_INK);
+        gfx_text_box(dl, x0 + 12, ly + 3, x1 - x0 - 24, 14, UI_ALIGN_LEFT, UI_FONT_BT_13,
+                     sel ? t->onInk : t->grey, sc->pop_line[i], sel ? UI_ROLE_ON_INK : UI_ROLE_GREY);
+    }
+}
+
 static void draw_screen(int usb_ok)
 {
     const ui_theme_t *t = ui_theme_bigtype();
@@ -263,6 +280,7 @@ static void draw_screen(int usb_ok)
     ui_frame_begin(dl, t);
     if (sc->mode == SCR_MODE_CELLS) {
         draw_cells(dl, t, sc, usb_ok);
+        draw_popup(dl, t, sc);
         ui_backend_hal_render(dl);
         return;
     }
@@ -275,6 +293,7 @@ static void draw_screen(int usb_ok)
     if (sc->mode == SCR_MODE_BROWSER) draw_browser(dl, t, sc);
     else if (sc->mode == SCR_MODE_SCOPE) draw_scope(dl, t, sc);
     else draw_params(dl, t, sc);
+    draw_popup(dl, t, sc);
     ui_backend_hal_render(dl);
 }
 

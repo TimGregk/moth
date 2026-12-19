@@ -29,8 +29,8 @@ void ctl_mode_boot_toggle(void);
 void ctl_mode_boot_check(void);
 
 /* Firmware revision shown in the screen header of every controller view.
- * Bump it with every released patch (v11 = SCAN fix, v12 = this header, v13 = S-4 style SCAN, v14 = knob tip + touch debounce, v15 = CELLS playhead message). */
-#define CTL_FW_VERSION "FW v15"
+ * Bump it with every released patch (v11 = SCAN fix, v12 = this header, v13 = S-4 style SCAN, v14 = knob tip + touch debounce, v15 = CELLS playhead message, v16 = popup). */
+#define CTL_FW_VERSION "FW v16"
 
 #define CTL_SX_EXIT 0x20     /* F0 7D 20 F7: leave the mode (in the mode)   */
 #define CTL_SX_ENTER 0x21    /* F0 7D 21 F7: enter the mode (from Moth)     */
