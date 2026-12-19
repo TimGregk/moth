@@ -59,3 +59,6 @@ Fourth screen view used by the host for the granular SCAN window.
 (14-bit, LSB first, full width = 16383; flags bit0 shows the position marker) plus two info lines, and
 `1C g0..gN` (N <= 12) the positions (0..127) of the grains alive. The window is drawn in ink, the rest greyed,
 with bracket-shaped edges; the position is a solid line with a clear gap and a marker under the wave.
+
+## Firmware revision on screen (v12)
+Every controller view shows the firmware revision (`CTL_FW_VERSION` in `ctl_mode.h`, e.g. `FW v12`) in grey at the top right of the header, so you can tell which build is flashed. It is bumped with every patch (v11 = SCAN SysEx routing fix, v12 = this header).
