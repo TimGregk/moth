@@ -54,7 +54,7 @@ Dès qu'une rangée est reçue, la vue CELLS passe en disposition « liste » : 
 ## v10 — SCOPE view (SysEx mode 3)
 
 Fourth screen view used by the host for the granular SCAN window.
-`10 03` selects it. `1A chunk v0..v31` sends the waveform peaks (5 chunks x 32 = 160 columns, 0..127),
+`10 03` selects it. `1A chunk v0..v31` sends the waveform peaks (10 chunks x 32 = 320 columns, one pixel each, chunk index 0..9, values 0..127),
 `1B a_lo a_hi b_lo b_hi p_lo p_hi flags info1 00 info2` sends the window start/end and the scan position
 (14-bit, LSB first, full width = 16383; flags bit0 shows the position marker) plus two info lines, and
 `1C g0..gN` (N <= 12) the positions (0..127) of the grains alive. The window is drawn in ink, the rest greyed,
