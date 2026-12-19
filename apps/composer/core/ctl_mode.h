@@ -2,13 +2,13 @@
 /* ctl_mode.h -- "USB controller" mode of the composer.
  *
  * In this mode the Play stops being a Moth instrument and becomes a USB-MIDI
- * controller whose pad LEDs and screen are driven by the host (CityLoops):
+ * controller whose pad LEDs and screen are driven by the host (any software):
  * pads / buttons / knobs / encoder -> MIDI, host -> LEDs + screen (SysEx 7D).
- * The protocol is the one of the standalone play_ctl firmware (ctl_core.h).
+ * The protocol is described in ctl_core.h, ctl_screen.h and docs/CTL_MODE.md.
  *
  * Enter : SETTINGS > MIDI > CTRL USB (push), or at power-up when the flag
  *         file CTLBOOT.FLG exists on the SD card (SETTINGS > MIDI > CTL BOOT).
- * Or    : SysEx F0 7D 21 F7 from the host (CityLoops button) while Moth runs.
+ * Or    : SysEx F0 7D 21 F7 from the host while Moth runs.
  * Leave : long press (3 s) on the encoder, or SysEx F0 7D 20 F7 from the host.
  *         Moth then redraws itself; its state was never touched.
  */
@@ -29,7 +29,7 @@ void ctl_mode_boot_toggle(void);
 void ctl_mode_boot_check(void);
 
 /* Firmware revision shown in the screen header of every controller view.
- * Bump it with every released patch (v11 = SCAN fix, v12 = this header, v13 = S-4 style SCAN). */
+ * Bump it with every released patch (v11 = SCAN fix, v12 = this header, v13 = S-4 style SCAN, v14 = knob tip + touch debounce). */
 #define CTL_FW_VERSION "FW v14"
 
 #define CTL_SX_EXIT 0x20     /* F0 7D 20 F7: leave the mode (in the mode)   */

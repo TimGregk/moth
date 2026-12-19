@@ -1,69 +1,105 @@
-# Mode contrôleur USB (Moth + CityLoops)
+# USB controller mode
 
-Ajout à Moth v0.5.5 : le Play peut devenir, sans reflasher, un contrôleur
-USB-MIDI dont les LED des pads et l'écran sont pilotés par l'hôte (CityLoops).
+This fork adds an optional mode in which the Polyend Play stops being a Moth
+instrument and becomes a **USB-MIDI controller whose pad LEDs and screen are
+driven by the host** (a DAW script, a standalone program, a web page using
+Web MIDI, ...).  Nothing in Moth is touched while the mode is active: the
+project, the settings and the sequencer state are left as they were, and Moth
+redraws itself when you leave.
 
-## Entrer dans le mode
-- **Depuis le Play** : SETTINGS > page MIDI, 3e dial « CTRL USB » (appui encodeur).
-- **Depuis CityLoops** : panneau POLYEND PLAY > bouton « Mode contrôleur (Moth) »
-  (envoie SysEx `F0 7D 21 F7`).
-- **Au démarrage** : SETTINGS > page MIDI, 4e dial « CTL BOOT » (appui encodeur
-  = ON/OFF). Crée / supprime le fichier `CTLBOOT.FLG` à la racine de la carte SD.
+The protocol is plain MIDI plus a small SysEx set (manufacturer id `7D`,
+non-commercial / educational), so any software that can send MIDI can use it.
+`tools/ctl_demo.py` is a self-contained example.
 
-## Sortir du mode
-- Appui long **3 s sur l'encodeur** du Play, ou
-- CityLoops : bouton « Retour Moth » (SysEx `F0 7D 20 F7`).
-Moth n'a jamais été touché pendant le mode : son état (projet, réglages) est
-intact, l'écran et les LED sont redessinés.
+*Origin.* The mode was written for a self-made drum machine / mini DAW (not
+public) that wanted the Play as its hardware surface.  The protocol itself
+has nothing specific to it.
 
-## Dans le mode
-- Le séquenceur est arrêté à l'entrée ; le moteur audio tourne en tâche de fond
-  mais ne joue rien. Aucun écran ni LED de Moth.
-- Protocole identique au firmware autonome play_ctl (voir ctl_core.h,
-  ctl_screen.h) : pads -> notes ch1/ch2, 12 boutons -> ch3 notes 0..11,
-  potards -> CC 16..30 relatifs, encodeur -> CC 15 ; LED : notes, SysEx 01-05 ;
-  écran : SysEx 10-14.
+## Entering and leaving
+- **From the Play**: SETTINGS > MIDI page, "CTRL USB" dial (push the encoder).
+- **From the host**: SysEx `F0 7D 21 F7` while Moth runs.
+- **At power-up**: SETTINGS > MIDI page, "CTL BOOT" dial (push = ON/OFF).  It
+  creates or removes `CTLBOOT.FLG` at the root of the SD card.
+- **Leave**: hold the encoder for 3 s, or send `F0 7D 20 F7`.
 
-## Fichiers
-Nouveaux : `apps/composer/core/ctl_mode.[ch]`, `ctl_core.[ch]`, `ctl_screen.[ch]`.
-Modifiés : `apps/composer/Makefile`, `core/main.c`, `core/app_input.c`,
-`pages/ui_settings.h`, `pages/ui_settings_pages.c`, `tests/test_settings_pages.c`.
+While the mode is active the sequencer is stopped and Moth shows nothing; the
+audio engine keeps running but plays nothing.
 
-## Écran v2 : vue CELLS (bandeau, cellules colorées, pied d'écran)
+## Play -> host (MIDI)
+| Control | Message |
+|---|---|
+| Pads, columns 0..15 | Note On/Off, channel 1, note = row*16 + col (velocity fixed at 100: the pads are switches) |
+| Pads, columns 16..19 | Note On/Off, channel 2, note = row*4 + (col-16) |
+| 12 buttons | Note On/Off, channel 3, note = 0..11 (mux channel; press them to learn which is which) |
+| 15 knobs | relative CC 16..30, channel 1, value 64 + delta |
+| Encoder | relative CC 15, channel 1, value 64 + delta |
+| Knob touch (capacitive) | Note On/Off, channel 4, note = knob 0..14 |
+| Touch diagnostics | CC on channel 4 (CC 0 = chip status, CC 10..12 and 20..22 = raw chip state) |
 
-Ajout de commandes SysEx (`F0 7D <cmd> ... F7`, données 7 bits, texte ASCII) :
+Knob touch is debounced in the firmware (v14): a knob counts as touched after
+3 consecutive 25 ms polls and as released after 2, which removes stray
+triggers.  `F0 7D 07 mode F7` selects how the capacitive chip's latched status
+is released (0 none, 1 clear after read (default), 2 clear before read).
 
-| cmd | données | rôle |
+## Host -> Play: pad LEDs
+LEDs can be set with notes on the same channels and notes as above (Note On
+velocity = colour*8 + level from a 16-colour x 8-level palette, velocity 0 /
+Note Off = off, CC 120 or 123 = all off), or with SysEx (`F0 7D <cmd> ... F7`,
+all data 7-bit):
+
+| cmd | data | role |
 |---|---|---|
-| 10 | `2` | vue CELLS (0 PARAMS, 1 BROWSER, 2 CELLS) |
-| 15 | `crumb 00 main 00 right` | bandeau : fil d'Ariane (24 car.), texte principal (12), texte droit (12) |
-| 16 | `gauche 00 milieu 00 droite` | pied d'écran, 12 caractères chacun |
-| 17 | `lignes colonnes` | taille de la grille, 1..8 × 1..16 ; les cellules se répartissent sous le bandeau |
-| 18 | `ligne col couleur flags label 00 sub` | une cellule ; couleur 0..15 = couleurs de piste du thème (0 = aucune) ; flags : 1 pleine, 2 sélectionnée (cadre blanc), 4 « now » (cadre rouge) ; label 6 car., sub 4 car. |
-| 14 | – | efface aussi les cellules, le bandeau et le pied |
+| 01 | `row r g b` x 20 | one whole row |
+| 02 | `row col r g b` | one pad |
+| 03 | `level` | global brightness 0..127 |
+| 04 | – | all pads off |
+| 05 | `budget` | LED power budget, 1..127 (x4 units, default 48).  The LEDs are USB-powered; a frame that exceeds the budget is dimmed to fit, which prevents brown-outs |
+| 06 | `pct` | screen backlight 10..100 % (not saved) |
+| 07 | `mode` | touch release mode, see above |
+| 20 / 21 | – | leave / enter the mode |
 
-Sert à la matrice des modes (5 × 5), à ZOOM, BUILDS, LOOPS, etc. Les cellules sans couleur ni texte s'affichent comme un point.
+## Host -> Play: screen
+The screen is 320 x 240.  The firmware keeps no logic: the host sends text and
+levels and chooses the view with `10 <mode>`.  Text is ASCII 0x20..0x7E, longer
+text is truncated.  `14` clears everything.
 
-### Écran v2 : en-têtes de rangée (cmd 0x19)
-`F0 7D 19 row colour flags vol name 00 F7` — row 0..7, colour 0..15 (palette du thème), flags bit0 mute / bit1 sélectionnée / bit2 solo, vol 0..127, name ≤ 5 caractères.
-Dès qu'une rangée est reçue, la vue CELLS passe en disposition « liste » : nom de piste, pas en petits blocs (cellules FILL = allumé, NOW = tête de lecture), M/S et barre de volume. La commande 14 (clear) revient à la grille simple.
+| mode | view |
+|---|---|
+| 0 | **PARAMS**: title and 15 knob slots (5 x 3) |
+| 1 | **BROWSER**: title and up to 10 lines, one highlighted |
+| 2 | **CELLS**: banner, grid of coloured cells up to 8 x 16, footer, optional row headers |
+| 3 | **SCOPE**: waveform with a window, a position and grains |
 
-## Screen backlight (v7)
-`F0 7D 06 pct F7` sets the screen backlight (10..100 %) while in controller mode (applied through `ui_backend_hal_set_brightness`; not saved).
+| cmd | data | role |
+|---|---|---|
+| 10 | `mode` | select the view (0..3) |
+| 11 | `text` | title (<= 24 chars) |
+| 12 | `line flags text` | BROWSER line 0..9; flags bit0 = selected |
+| 13 | `slot level flags label 00 value` | PARAMS slot 0..14, level 0..127; flags bit0 = bipolar bar (from the centre), bit1 = highlighted; label and value <= 8 chars |
+| 14 | – | clear title, lines, slots, cells, banner, footer |
+| 15 | `crumb 00 main 00 right` | CELLS banner: breadcrumb (<= 24), main text (<= 12), right text (<= 12) |
+| 16 | `left 00 mid 00 right` | CELLS footer, 12 chars each |
+| 17 | `rows cols` | grid size, 1..8 x 1..16 |
+| 18 | `row col colour flags label 00 sub` | one cell; colour 0..15 = theme track colour (0 = none); flags bit0 filled, bit1 selected (white frame), bit2 "now" (red frame); label <= 6, sub <= 4 chars |
+| 19 | `row colour flags vol name` | row header (row 0..7, colour 0..15, flags bit0 mute / bit1 selected / bit2 solo, vol 0..127, name <= 5).  After the first one the grid becomes a list: track name, step blocks, M/S and a volume bar |
+| 1A | `chunk v0..v31` | SCOPE waveform: 10 chunks (0..9) of 32 peaks, 0..127, = 320 columns of 1 px |
+| 1B | `a_lo a_hi b_lo b_hi p_lo p_hi flags info1 00 info2` | SCOPE window start/end and position, 14-bit LSB first (full width = 16383); flags bit0 shows the position; two info lines |
+| 1C | `g0..gN` (N <= 12) | SCOPE grain positions 0..127 |
+| 1D | `name 00 value` | SCOPE "knob tip": name and value drawn bottom-right without leaving the view; empty name hides it (v14) |
 
-## v10 — SCOPE view (SysEx mode 3)
+SCOPE is drawn in the style of the Torso S-4: the waveform is light inside the
+window and dark outside it, and the window edges, the position and the grains
+are hairlines (an EVE rectangle is inflated by the line width, so thin
+elements are drawn with sub-pixel strips).  It suits any "waveform with a
+region and a cursor" display: a sampler, a granular engine, a loop editor.
 
-Fourth screen view used by the host for the granular SCAN window.
-`10 03` selects it. `1A chunk v0..v31` sends the waveform peaks (10 chunks x 32 = 320 columns, one pixel each, chunk index 0..9, values 0..127),
-`1B a_lo a_hi b_lo b_hi p_lo p_hi flags info1 00 info2` sends the window start/end and the scan position
-(14-bit, LSB first, full width = 16383; flags bit0 shows the position marker) plus two info lines, and
-`1C g0..gN` (N <= 12) the positions (0..127) of the grains alive. S-4 style (v13): the waveform is light grey inside the scan window and dark outside it; the window edges, the scan
-position and the grains are hairlines (sub-pixel `gfx_strip`, because an EVE rect is inflated by the line width and cannot be thin).
-The window edges have a short foot top and bottom, the grains are short ticks on the centre line.
+## Firmware revision on screen
+Every controller view shows the firmware revision (`CTL_FW_VERSION` in
+`ctl_mode.h`, currently `FW v14`) in grey at the top right of the header, so
+you can tell which build is flashed.  It is bumped with every patch.
 
-## Firmware revision on screen (v12)
-Every controller view shows the firmware revision (`CTL_FW_VERSION` in `ctl_mode.h`, e.g. `FW v12`) in grey at the top right of the header, so you can tell which build is flashed. It is bumped with every patch (v11 = SCAN SysEx routing fix, v12 = this header, v13 = S-4 style SCAN, v14 = knob tip + touch debounce).
-
-## Knob tip and touch debounce (v14)
-- `F0 7D 1D name 00 value F7` (ASCII, <= 24 chars each): on the SCOPE view the name and value of the knob being touched are drawn bottom-right, without leaving the view. An empty name hides the tip.
-- Knob touch is debounced in the firmware: touched after 3 consecutive polls (75 ms), released after 2 (50 ms), which removes stray triggers.
+## Files
+New: `apps/composer/core/ctl_mode.[ch]`, `ctl_core.[ch]`, `ctl_screen.[ch]`,
+`tools/ctl_demo.py`.  Edited: `apps/composer/Makefile`, `core/main.c`,
+`core/app_input.c`, `pages/ui_settings.h`, `pages/ui_settings_pages.c`,
+`tests/test_settings_pages.c`.

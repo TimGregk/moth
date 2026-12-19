@@ -22,12 +22,21 @@ This fork is based on upstream Moth v0.5.5 (synced with upstream
 ## What this fork adds
 
 An optional **USB controller mode**: the Play becomes a USB-MIDI controller
-whose screen and pad LEDs are driven by the host.  It is used with the
-CityLoops drum machine, next to an Akai Fire.  Nothing in normal Moth
+whose screen and pad LEDs are driven by the host, so any software that can
+send MIDI (a DAW script, a standalone program, a Web MIDI page, ...) can use
+the Play as its hardware surface.  The protocol is plain MIDI plus a small
+SysEx set and is not tied to any application.  Nothing in normal Moth
 operation changes: the mode is off unless you enter it, and the project,
 settings and sequencer state of Moth are left untouched.
 
-Full protocol: [docs/CTL_MODE.md](docs/CTL_MODE.md) (written in French).
+*Why it exists:* it was written to use the Play with a self-made drum
+machine / mini DAW (not public) next to an Akai Fire.  That is the only
+reason the SCOPE view (a waveform with a window and grains) and the CELLS
+view exist; they are generic and usable for a sampler, a loop editor, a
+step grid, and so on.
+
+Protocol reference: [docs/CTL_MODE.md](docs/CTL_MODE.md).  Runnable example
+(screen, LEDs, reading pads/knobs): [tools/ctl_demo.py](tools/ctl_demo.py).
 
 ### Entering and leaving the mode
 - **Enter**: SETTINGS > MIDI page, "CTRL USB" dial (push the encoder), or
@@ -66,7 +75,7 @@ Four views, selected by `10 <mode>`:
 ### Changes by file
 - New: `apps/composer/core/ctl_mode.[ch]` (mode, touch polling, drawing),
   `ctl_core.[ch]` (MIDI/SysEx protocol), `ctl_screen.[ch]` (screen state and
-  SysEx parsing).
+  SysEx parsing), `tools/ctl_demo.py` (example host).
 - Small edits: `apps/composer/core/main.c`, `core/app_input.c`,
   `apps/composer/Makefile`, `pages/ui_settings.h`, `pages/ui_settings_pages.c`,
   `tests/test_settings_pages.c`.
